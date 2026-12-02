@@ -64,6 +64,8 @@ interface StockPoValidationRow {
     validation_mime_type: string;
     notes: string | null;
     validated_at: string;
+    transfer_slip_url: string | null;
+    transfer_slip_name: string | null;
     validator: { full_name: string | null } | { full_name: string | null }[] | null;
 }
 
@@ -269,7 +271,7 @@ function detectFileFormat(
     return { mimeType: fallbackMime || "application/octet-stream", ext: "bin" };
 }
 
-// ─── Validations Supabase (métadonnées locales) ───────────────────────────
+// ─── Validations Supabase (métadonnées locales & Bon de Transfert FTP) ─────
 
 async function fetchStockPoValidationsChunked(poIds: number[]) {
     if (poIds.length === 0) return new Map<number, StockPoValidationRow>();
@@ -285,7 +287,7 @@ async function fetchStockPoValidationsChunked(poIds: number[]) {
             (supabase as any)
                 .from("stock_po_validations")
                 .select(
-                    "odoo_po_id, validation_file_name, validation_mime_type, notes, validated_at, validator:profiles!stock_po_validations_validated_by_fkey(full_name)",
+                    "odoo_po_id, validation_file_name, validation_mime_type, notes, validated_at, transfer_slip_url, transfer_slip_name, validator:profiles!stock_po_validations_validated_by_fkey(full_name)",
                 )
                 .in("odoo_po_id", chunk),
         ),
@@ -544,6 +546,8 @@ export async function fetchStockPoReport(
                     validationNotes: v?.notes ?? null,
                     validatedAt: v?.validated_at ?? null,
                     validatedBy: v ? (validatorObj?.full_name ?? "—") : null,
+                    transferSlipUrl: v?.transfer_slip_url ?? null,
+                    transferSlipName: v?.transfer_slip_name ?? null,
                 };
             });
 

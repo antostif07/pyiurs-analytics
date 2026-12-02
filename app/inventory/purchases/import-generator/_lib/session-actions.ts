@@ -113,7 +113,7 @@ export async function saveSession(payload: SavePayload): Promise<{
     const supabase = await createClient();
 
     if (payload.knownUpdatedAt) {
-        const { data: fresh } = await supabase
+        const { data: fresh } = await (supabase as any)
             .from("purchase_import_sessions")
             .select("updated_at")
             .eq("id", payload.sessionId)
@@ -128,15 +128,16 @@ export async function saveSession(payload: SavePayload): Promise<{
         }
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await (supabase as any)
         .from("purchase_import_sessions")
         .update({
             last_modified_by: auth.user.id,
-            selected_po_data: payload.selected_po_data,
+            selected_po_data: toJson(payload.selected_po_data),
             polog: payload.polog,
             date_chargement: payload.date_chargement,
             departement: payload.departement,
             products: toJson(payload.products),
+            updated_at: new Date().toISOString(),
         })
         .eq("id", payload.sessionId)
         .eq("status", "draft")

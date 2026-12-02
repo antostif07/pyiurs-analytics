@@ -22,6 +22,7 @@ import ClotureMatrixAndPayments from "./_components/cloture-matrix-and-payments"
 import ClotureDetailsSection from "./_components/cloture-details-section";
 import { useClotureVente } from "./_lib/hooks/use-cloture-vente";
 import type { DailyClosingReport } from "./_lib/types";
+import ClotureValidationSection from "./_components/cloture-validation-section";
 
 const fmt = (n: number) =>
     n.toLocaleString("fr-FR", {
@@ -160,6 +161,9 @@ export default function ClotureVentesClient({
 
                 <ReportSection index={2} title="Détail des ventes et dépenses">
                     <ClotureDetailsSection report={report} />
+                </ReportSection>
+                <ReportSection index={3} title="Validation Manager & Contrôle Ventes Sans Code">
+                    <ClotureValidationSection report={report} />
                 </ReportSection>
             </div>
         </div>
