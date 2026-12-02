@@ -30,6 +30,8 @@ import StockPoFilters from "./_components/stock-po-filters";
 import StockPoTable from "./_components/stock-po-table";
 import PickingsDialog from "./_components/pickings-dialog";
 import ValidateStockPoDialog from "./_components/validate-stock-po-dialog";
+import UploadTransferSlipDialog from "./_components/upload-transfer-slip-dialog";
+
 import { useStockPo } from "./_lib/hooks/use-stock-po";
 import {
     useUnvalidateStockPo,
@@ -84,8 +86,9 @@ export default function StockPoClient({
     const [pickingsOrder, setPickingsOrder] = useState<StockPoRow | null>(null);
     const [validateTarget, setValidateTarget] = useState<StockPoRow | null>(null);
     const [unvalidateTarget, setUnvalidateTarget] = useState<StockPoRow | null>(null);
+    const [uploadSlipTarget, setUploadSlipTarget] = useState<StockPoRow | null>(null);
 
-    // État unique pour le visualiseur universel plein écran
+    // Visualiseur Universel Plein Écran
     const [universalPreview, setUniversalPreview] = useState<{
         open: boolean;
         url: string | null;
@@ -109,6 +112,7 @@ export default function StockPoClient({
         else toast.success(isPolog ? "Stock POLOG actualisés" : "Stock PO actualisés");
     };
 
+    // Aperçu Excel ou Facture
     const handlePreviewFile = (
         row: StockPoRow,
         field: PoFileField,
@@ -123,6 +127,17 @@ export default function StockPoClient({
         });
     };
 
+    // Aperçu Bon de Transfert Stock (depuis le serveur FTP)
+    const handlePreviewTransferSlip = (row: StockPoRow) => {
+        if (!row.transferSlipUrl) return;
+        setUniversalPreview({
+            open: true,
+            url: row.transferSlipUrl,
+            fileName: row.transferSlipName || `Bon_Transfert_${row.name}`,
+        });
+    };
+
+    // Aperçu Justificatif de validation
     const handlePreviewValidation = (row: StockPoRow) => {
         const url = `/api/controls/stock-po/${row.id}/validation-file`;
         setUniversalPreview({
@@ -158,6 +173,14 @@ export default function StockPoClient({
         } catch (e) {
             toast.error(e instanceof Error ? e.message : "Échec de la suppression");
         }
+    };
+
+    // Callback après upload du bon de transfert sur le FTP
+    const handleTransferSlipUploaded = (url: string, fileName: string) => {
+        if (!uploadSlipTarget) return;
+        setUploadSlipTarget(null);
+        toast.success("Bon de transfert envoyé sur le serveur FTP");
+        refetch();
     };
 
     return (
@@ -256,6 +279,8 @@ export default function StockPoClient({
                         canUnvalidate={canUnvalidate}
                         onOpenPickings={setPickingsOrder}
                         onPreviewFile={handlePreviewFile}
+                        onUploadTransferSlip={(row) => setUploadSlipTarget(row)}
+                        onPreviewTransferSlip={handlePreviewTransferSlip}
                         onValidate={setValidateTarget}
                         onUnvalidate={setUnvalidateTarget}
                         onPreviewValidation={handlePreviewValidation}
@@ -269,13 +294,21 @@ export default function StockPoClient({
                 onOpenChange={(open) => !open && setPickingsOrder(null)}
             />
 
-            {/* Le visualiseur universel plein écran */}
+            {/* Visualiseur Universel Plein Écran */}
             <UniversalFilePreviewModal
                 open={universalPreview.open}
                 onOpenChange={(open) => setUniversalPreview((p) => ({ ...p, open }))}
                 fileUrl={universalPreview.url}
                 fileName={universalPreview.fileName}
                 mimeType={universalPreview.mimeType}
+            />
+
+            {/* Dialog Upload Bon de Transfert vers FTP */}
+            <UploadTransferSlipDialog
+                order={uploadSlipTarget}
+                open={!!uploadSlipTarget}
+                onOpenChange={(open) => !open && setUploadSlipTarget(null)}
+                onUploaded={handleTransferSlipUploaded}
             />
 
             <ValidateStockPoDialog

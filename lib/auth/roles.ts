@@ -211,6 +211,7 @@ export const CONTROLLER_CONTROLS_ALLOWED_PATHS = [
     "/controls/stock-po",
     "/controls/stock-polog",
     "/controls/store-transfers",
+    "/controls/purchase-settlement"
 ] as const;
 
 export const MANAGER_CONTROLS_ALLOWED_PATHS = [

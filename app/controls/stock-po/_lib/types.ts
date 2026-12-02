@@ -30,6 +30,8 @@ export interface StockPoRow {
     excelCaFile: StockPoAttachmentMeta | null;
     supplierInvoiceFile: StockPoAttachmentMeta | null;
     pickings: StockPickingItem[];
+    transferSlipUrl: string | null;
+    transferSlipName: string | null;
 }
 
 export interface StockPoFilter {

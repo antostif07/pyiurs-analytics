@@ -7,6 +7,7 @@ import {
     PackageCheck,
     PackageSearch,
     ArrowLeftRight,
+    Scale,
 } from "lucide-react";
 
 const CONTROLS_ADMIN_CONTROLLER: UserRole[] = ["admin", "controller"];
@@ -83,6 +84,19 @@ export const NAV_GROUPS: NavGroup[] = [
                 icon: ArrowLeftRight,
                 path: "/controls/store-transfers",
                 roles: CONTROLS_TRANSFERS_SCOPE,
+            },
+        ],
+    },
+    {
+        id: "purchase-settlement",
+        title: "Dépenses Achats",
+        items: [
+            {
+                id: "controls-purchase-settlement",
+                label: "Rapprochement & Apurement",
+                icon: Scale,
+                path: "/controls/purchase-settlement",
+                roles: ["admin", "controller", "financier"],
             },
         ],
     },

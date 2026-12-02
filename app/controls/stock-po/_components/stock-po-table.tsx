@@ -34,6 +34,7 @@ import {
     Trash2,
     Truck,
     Upload,
+    ArrowLeftRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DataTablePagination } from "@/components/new-ui/table/data-table-pagination";
@@ -54,6 +55,8 @@ interface StockPoTableProps {
         field: PoFileField,
         meta: StockPoAttachmentMeta,
     ) => void;
+    onUploadTransferSlip: (row: StockPoRow) => void;
+    onPreviewTransferSlip: (row: StockPoRow) => void;
     onValidate: (row: StockPoRow) => void;
     onUnvalidate: (row: StockPoRow) => void;
     onPreviewValidation: (row: StockPoRow) => void;
@@ -81,7 +84,7 @@ function FileActionCell({
     const downloadUrl = `/api/controls/stock-po/${row.id}/file?field=${field}&download=1`;
 
     return (
-        <div className="inline-flex items-center justify-center gap-2 max-w-[220px]">
+        <div className="inline-flex items-center justify-center gap-1.5 max-w-[170px]">
             <Icon className={cn("w-3.5 h-3.5 shrink-0", tone)} />
             <span className="truncate text-[11px] font-medium" title={meta.fileName}>
                 {meta.fileName}
@@ -96,7 +99,6 @@ function FileActionCell({
                 )}
             >
                 <Eye className="w-3 h-3" />
-                Voir
             </button>
             <a
                 href={downloadUrl}
@@ -115,6 +117,8 @@ export default function StockPoTable({
     canUnvalidate,
     onOpenPickings,
     onPreviewFile,
+    onUploadTransferSlip,
+    onPreviewTransferSlip,
     onValidate,
     onUnvalidate,
     onPreviewValidation,
@@ -155,19 +159,7 @@ export default function StockPoTable({
                 accessorKey: "createdAt",
                 header: "Créé le",
                 cell: (info) => (
-                    <span className="tabular-nums whitespace-nowrap">
-                        {info.getValue() as string}
-                    </span>
-                ),
-            },
-            {
-                accessorKey: "createdBy",
-                header: "Créé par",
-                cell: (info) => (
-                    <span
-                        className="block max-w-[140px] truncate"
-                        title={info.getValue() as string}
-                    >
+                    <span className="tabular-nums whitespace-nowrap text-muted-foreground">
                         {info.getValue() as string}
                     </span>
                 ),
@@ -186,7 +178,7 @@ export default function StockPoTable({
                 header: "Fournisseur",
                 cell: (info) => (
                     <span
-                        className="block max-w-[180px] truncate text-muted-foreground"
+                        className="block max-w-[170px] truncate text-muted-foreground font-medium"
                         title={info.getValue() as string}
                     >
                         {info.getValue() as string}
@@ -196,7 +188,7 @@ export default function StockPoTable({
             {
                 id: "excelCa",
                 enableSorting: false,
-                header: "Fichier Excel CA",
+                header: "Excel CA",
                 cell: (info) => (
                     <FileActionCell
                         row={info.row.original}
@@ -256,19 +248,55 @@ export default function StockPoTable({
                 },
             },
             {
+                id: "transferSlip",
+                enableSorting: false,
+                header: "Bon Transfert Stock",
+                cell: (info) => {
+                    const row = info.row.original;
+                    if (!row.transferSlipUrl) {
+                        return (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onUploadTransferSlip(row)}
+                                className="h-6 px-2 text-[10px] gap-1 text-violet-600 border-violet-200/80 hover:bg-violet-50 dark:hover:bg-violet-950/30"
+                            >
+                                <Upload className="w-3 h-3" />
+                                Scan BT
+                            </Button>
+                        );
+                    }
+                    return (
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                            <button
+                                type="button"
+                                onClick={() => onPreviewTransferSlip(row)}
+                                className="inline-flex items-center gap-1 text-violet-600 dark:text-violet-400 font-semibold text-[10px] hover:underline"
+                            >
+                                <Eye className="w-3 h-3" />
+                                Voir BT
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onUploadTransferSlip(row)}
+                                className="text-[10px] text-muted-foreground hover:text-foreground underline"
+                            >
+                                Maj
+                            </button>
+                        </div>
+                    );
+                },
+            },
+            {
                 id: "validationStatus",
                 accessorFn: (r) => (r.isValidated ? 1 : 0),
-                header: "Statut",
+                header: "Validation",
                 cell: (info) => {
                     const row = info.row.original;
                     return row.isValidated ? (
                         <Badge
                             variant="outline"
-                            title={
-                                row.validatedBy
-                                    ? `Validé par ${row.validatedBy}`
-                                    : undefined
-                            }
+                            title={row.validatedBy ? `Validé par ${row.validatedBy}` : undefined}
                             className="h-5 px-1.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200/60"
                         >
                             <CheckCircle2 className="w-3 h-3 mr-1" />
@@ -282,37 +310,6 @@ export default function StockPoTable({
                             <Clock className="w-3 h-3 mr-1" />
                             En attente
                         </Badge>
-                    );
-                },
-            },
-            {
-                id: "validationFile",
-                enableSorting: false,
-                header: "Justificatif",
-                cell: (info) => {
-                    const row = info.row.original;
-                    if (!row.isValidated) {
-                        return <span className="text-muted-foreground/40">—</span>;
-                    }
-                    return (
-                        <div className="inline-flex items-center justify-center gap-2">
-                            <button
-                                type="button"
-                                onClick={() => onPreviewValidation(row)}
-                                title={row.validationFileName ?? undefined}
-                                className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400 hover:underline text-[10px] font-semibold"
-                            >
-                                <Eye className="w-3 h-3" />
-                                Voir
-                            </button>
-                            <a
-                                href={`/api/controls/stock-po/${row.id}/validation-file?download=1`}
-                                title={row.validationFileName ?? "Télécharger"}
-                                className="text-sky-600 dark:text-sky-400 hover:opacity-80"
-                            >
-                                <Download className="w-3 h-3" />
-                            </a>
-                        </div>
                     );
                 },
             },
@@ -334,9 +331,7 @@ export default function StockPoTable({
                                 Retirer
                             </Button>
                         ) : (
-                            <span className="text-[10px] text-muted-foreground/60">
-                                Verrouillé
-                            </span>
+                            <span className="text-[10px] text-muted-foreground/60">Verrouillé</span>
                         );
                     }
                     return canValidate ? (
@@ -350,22 +345,12 @@ export default function StockPoTable({
                             Valider
                         </Button>
                     ) : (
-                        <span className="text-[10px] text-muted-foreground/60">
-                            Lecture seule
-                        </span>
+                        <span className="text-[10px] text-muted-foreground/60">Lecture seule</span>
                     );
                 },
             },
         ],
-        [
-            canValidate,
-            canUnvalidate,
-            onOpenPickings,
-            onPreviewFile,
-            onValidate,
-            onUnvalidate,
-            onPreviewValidation,
-        ],
+        [canValidate, canUnvalidate, onOpenPickings, onPreviewFile, onUploadTransferSlip, onPreviewTransferSlip, onValidate, onUnvalidate],
     );
 
     const table = useReactTable({
@@ -383,7 +368,7 @@ export default function StockPoTable({
         return (
             <div className="rounded-lg border border-border/60 bg-card shadow-2xs p-8 text-center">
                 <p className="text-[11px] text-muted-foreground/60 italic">
-                    Aucun bon de commande P.BTY / P.FEM sur la période sélectionnée.
+                    Aucun bon de commande trouvé sur cette période.
                 </p>
             </div>
         );
@@ -401,7 +386,7 @@ export default function StockPoTable({
                             setSearch(e.target.value);
                             table.setPageIndex(0);
                         }}
-                        placeholder="Rechercher PO, fournisseur, fichier, picking..."
+                        placeholder="Rechercher PO, fournisseur, fichier..."
                         className="w-full h-7 pl-8 pr-3 rounded-lg border border-border bg-card text-[11px] placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring"
                     />
                 </div>
@@ -447,22 +432,17 @@ export default function StockPoTable({
                                             <TableHead
                                                 key={header.id}
                                                 onClick={
-                                                    canSort
-                                                        ? header.column.getToggleSortingHandler()
-                                                        : undefined
+                                                    canSort ? header.column.getToggleSortingHandler() : undefined
                                                 }
                                                 className={cn(
-                                                    "py-2 px-3 text-[10px] font-semibold text-white uppercase tracking-wider h-auto select-none min-w-[95px]",
-                                                    idx <= 3 ? "text-left" : "text-center",
+                                                    "py-2 px-3 text-[10px] font-semibold text-white uppercase tracking-wider h-auto select-none min-w-[90px]",
+                                                    idx <= 2 ? "text-left" : "text-center",
                                                     canSort && "cursor-pointer hover:text-sky-300",
                                                     HEADER_BG,
                                                 )}
                                             >
                                                 <span className="inline-flex items-center gap-1">
-                                                    {flexRender(
-                                                        header.column.columnDef.header,
-                                                        header.getContext(),
-                                                    )}
+                                                    {flexRender(header.column.columnDef.header, header.getContext())}
                                                     {canSort &&
                                                         (sorted === "asc" ? (
                                                             <ArrowUp className="w-2.5 h-2.5" />
@@ -480,47 +460,23 @@ export default function StockPoTable({
                         </TableHeader>
 
                         <TableBody className="divide-y divide-border/40">
-                            {table.getRowModel().rows.length === 0 ? (
-                                <TableRow>
-                                    <TableCell
-                                        colSpan={columns.length}
-                                        className="py-8 text-center text-[11px] text-muted-foreground/70 italic"
-                                    >
-                                        Aucune commande ne correspond à votre filtre.
-                                    </TableCell>
+                            {table.getRowModel().rows.map((row) => (
+                                <TableRow key={row.id} className="hover:bg-accent/30 transition-colors">
+                                    {row.getVisibleCells().map((cell, idx) => (
+                                        <TableCell
+                                            key={cell.id}
+                                            className={cn("py-2 px-3", idx <= 2 ? "text-left" : "text-center")}
+                                        >
+                                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                        </TableCell>
+                                    ))}
                                 </TableRow>
-                            ) : (
-                                table.getRowModel().rows.map((row) => (
-                                    <TableRow
-                                        key={row.id}
-                                        className="hover:bg-accent/30 transition-colors"
-                                    >
-                                        {row.getVisibleCells().map((cell, idx) => (
-                                            <TableCell
-                                                key={cell.id}
-                                                className={cn(
-                                                    "py-2 px-3",
-                                                    idx <= 3 ? "text-left" : "text-center",
-                                                )}
-                                            >
-                                                {flexRender(
-                                                    cell.column.columnDef.cell,
-                                                    cell.getContext(),
-                                                )}
-                                            </TableCell>
-                                        ))}
-                                    </TableRow>
-                                ))
-                            )}
+                            ))}
                         </TableBody>
                     </Table>
                 </div>
 
-                <DataTablePagination
-                    table={table}
-                    totalRows={filtered.length}
-                    rowLabel="commande"
-                />
+                <DataTablePagination table={table} totalRows={filtered.length} rowLabel="commande" />
             </div>
         </div>
     );
