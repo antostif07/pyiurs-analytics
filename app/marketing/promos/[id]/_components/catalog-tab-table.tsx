@@ -67,6 +67,8 @@ interface CatalogTabTableProps {
     onResetFilters: () => void;
     onPageChange: (nextPage: number) => void;
     onAddToPromo: (row: CatalogHsRow) => void;
+    brandId: string;
+    onBrandChange: (val: string) => void
 }
 
 export default function CatalogTabTable({
@@ -89,6 +91,8 @@ export default function CatalogTabTable({
     onResetFilters,
     onPageChange,
     onAddToPromo,
+    brandId,
+    onBrandChange
 }: CatalogTabTableProps) {
     const [sorting, setSorting] = useState<SortingState>([]);
 
@@ -320,6 +324,19 @@ export default function CatalogTabTable({
                         {filterOptions.shops.map((s) => (
                             <option key={s.id} value={s.id}>
                                 {s.name}
+                            </option>
+                        ))}
+                    </select>
+
+                    <select
+                        value={brandId}
+                        onChange={(e) => onBrandChange(e.target.value)}
+                        className="h-7 max-w-[180px] rounded-md border border-border bg-card px-2 text-[11px] focus:outline-none focus:ring-1 focus:ring-ring"
+                    >
+                        <option value="all">Toutes les marques</option>
+                        {filterOptions.brands.map((b) => (
+                            <option key={b.id} value={String(b.id)}>
+                                {b.label}
                             </option>
                         ))}
                     </select>

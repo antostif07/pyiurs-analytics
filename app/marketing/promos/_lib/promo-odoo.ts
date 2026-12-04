@@ -14,6 +14,7 @@ export interface CatalogFilterOptions {
     shops: Array<{ id: string; name: string }>;
     categories: Array<{ id: number; label: string }>;
     segments: Array<{ value: string; label: string }>;
+    brands: Array<{ id: number; label: string }>;
 }
 
 export interface CatalogHsRow {
@@ -169,7 +170,11 @@ export function slugifyPromoName(name: string): string {
  * Construit l'URL FTP/HTTP de la photo :
  * FTP_REMOTE_DIR/hs_code_couleur.jpg en remplaçant espaces, /, , par _
  */
-export function buildPromoImageUrl(hsCode: string, color: string): string {
+export function buildPromoImageUrl(
+    hsCode: string,
+    color: string,
+    segment = ""
+): string {
     const base =
         process.env.FTP_REMOTE_DIR ??
         process.env.NEXT_PUBLIC_IMAGES_DIR ??
@@ -177,8 +182,14 @@ export function buildPromoImageUrl(hsCode: string, color: string): string {
     const cleanBase = base.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
     const sanitize = (v: string) => v.trim().replace(/[\s/,]/g, "_");
     const cleanHs = sanitize(hsCode);
+
+    // Pour Beauty : uniquement hs_code avec "_" (ex: 3304_.jpg)
+    if (segment.trim().toLowerCase().includes("beauty")) {
+        return `http://${cleanBase}/${cleanHs}_.jpg`;
+    }
+
     const cleanColor = sanitize(color);
-    const fileName = cleanColor ? `${cleanHs}_${cleanColor}.jpg` : `${cleanHs}.jpg`;
+    const fileName = cleanColor ? `${cleanHs}_${cleanColor}.jpg` : `${cleanHs}_.jpg`;
     return `http://${cleanBase}/${fileName}`;
 }
 
@@ -276,6 +287,40 @@ export async function getCatalogFilterOptions(
             return [];
         });
 
+        await sleep(150);
+
+        const brandsRes = await withRetry429(() =>
+            odooJsonClient.readGroup<{
+                x_studio_many2one_field_21bvh: [number, string] | false;
+            }>("product.template", {
+                domain: [
+                    ["hs_code", "!=", false],
+                    ["hs_code", "!=", ""],
+                    ["active", "=", true],
+                    ["type", "=", "consu"],
+                    ["x_studio_many2one_field_21bvh", "!=", false],
+                ],
+                fields: ["x_studio_many2one_field_21bvh"],
+                groupby: ["x_studio_many2one_field_21bvh"],
+                lazy: true,
+            })
+        ).catch((err) => {
+            console.error("Erreur chargement marques:", err);
+            return [];
+        });
+
+        const brandsMap = new Map<number, string>();
+        for (const g of brandsRes) {
+            const raw = g.x_studio_many2one_field_21bvh;
+            if (Array.isArray(raw) && raw[0] > 0 && raw[1]) {
+                brandsMap.set(raw[0], String(raw[1]).trim());
+            }
+        }
+
+        const brands = Array.from(brandsMap.entries())
+            .map(([id, label]) => ({ id, label }))
+            .sort((a, b) => a.label.localeCompare(b.label));
+
         const categories = categoriesRes.map((c) => ({
             id: c.id,
             label: (c.complete_name || c.name).replace(/^All\s*\/\s*/i, ""),
@@ -299,7 +344,7 @@ export async function getCatalogFilterOptions(
             .map(([value, label]) => ({ value, label }))
             .sort((a, b) => a.label.localeCompare(b.label));
 
-        const result: CatalogFilterOptions = { shops, categories, segments };
+        const result: CatalogFilterOptions = { shops, categories, segments, brands };
         filterOptionsCache = { value: result, expiresAt: Date.now() + FILTER_TTL_MS };
         return result;
     })();
@@ -320,10 +365,12 @@ async function fetchFullStockedCatalog({
     shopId,
     categoryId,
     segment,
+    brandId
 }: {
     shopId: string;
     categoryId: string;
     segment: string;
+    brandId: string;
 }): Promise<CachedCatalogRow[]> {
     const { locations } = await getActiveShopLocations();
     const filteredLocations =
@@ -360,6 +407,13 @@ async function fetchFullStockedCatalog({
             quantDomain.push(["product_id.x_studio_segment", "=", segment.slice(4)]);
         } else {
             quantDomain.push(["product_id.x_studio_segment", "=", segment]);
+        }
+    }
+
+    if (brandId && brandId !== "all") {
+        const brandNum = Number(brandId);
+        if (Number.isInteger(brandNum) && brandNum > 0) {
+            quantDomain.push(["product_id.x_studio_many2one_field_21bvh", "=", brandNum]);
         }
     }
 
@@ -523,7 +577,7 @@ async function fetchFullStockedCatalog({
             category: g.category,
             segment: segmentStr,
             brand: brandStr,
-            imageUrl: buildPromoImageUrl(g.hs_code, g.color),
+            imageUrl: buildPromoImageUrl(g.hs_code, g.color, segmentStr),
             createDate: oldestDateByHsCode.get(g.hs_code) ?? null,
             cost: Number(avgCost.toFixed(2)),
             currentPrice: Number(avgPrice.toFixed(2)),
@@ -551,6 +605,7 @@ export async function getCatalogPageByHsCode({
     shopId = "all",
     categoryId = "all",
     segment = "all",
+    brandId = "all",
     forceRefresh = false,
 }: {
     page?: number;
@@ -559,11 +614,12 @@ export async function getCatalogPageByHsCode({
     shopId?: string;
     categoryId?: string;
     segment?: string;
+    brandId?: string;
     forceRefresh?: boolean;
 }): Promise<CatalogPageResult> {
     const safePage = Math.max(1, page);
     const safeSize = Math.min(50, Math.max(5, pageSize));
-    const cacheKey = `${shopId}::${categoryId}::${segment}`;
+    const cacheKey = `${shopId}::${categoryId}::${segment}::${brandId}`;
     const now = Date.now();
 
     let allRows: CachedCatalogRow[];
@@ -574,7 +630,7 @@ export async function getCatalogPageByHsCode({
     } else {
         let inFlight = !forceRefresh ? catalogInFlight.get(cacheKey) : undefined;
         if (!inFlight) {
-            inFlight = fetchFullStockedCatalog({ shopId, categoryId, segment })
+            inFlight = fetchFullStockedCatalog({ shopId, categoryId, segment, brandId })
                 .then((rows) => {
                     catalogCache.set(cacheKey, {
                         value: rows,
@@ -800,7 +856,7 @@ export async function getOdooDetailsByHsCodes(
             category: g.category,
             segment: Array.from(g.segments).join(", ") || "",
             brand: Array.from(g.brands).join(", ") || "—",
-            imageUrl: buildPromoImageUrl(g.hs_code, g.color),
+            imageUrl: buildPromoImageUrl(g.hs_code, g.color, Array.from(g.segments)[0]),
             createDate: oldestDateByHsCode.get(g.hs_code) ?? null,
             cost: Number(avgCost.toFixed(2)),
             currentPrice: Number(avgPrice.toFixed(2)),

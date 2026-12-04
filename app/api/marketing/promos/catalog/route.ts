@@ -20,6 +20,8 @@ export async function GET(request: NextRequest) {
         const shopId = searchParams.get("shopId") ?? "all";
         const categoryId = searchParams.get("categoryId") ?? "all";
         const segment = searchParams.get("segment") ?? "all";
+        const brandId = searchParams.get("brandId") ?? "all";
+        const forceRefresh = searchParams.get("refresh") === "1";
 
         const data = await getCatalogPageByHsCode({
             page,
@@ -28,6 +30,8 @@ export async function GET(request: NextRequest) {
             shopId,
             categoryId,
             segment,
+            brandId,
+            forceRefresh,
         });
 
         return NextResponse.json(data);

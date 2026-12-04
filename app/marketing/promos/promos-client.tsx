@@ -15,6 +15,7 @@ import {
     Search,
     Tag,
     Trash2,
+    Loader2,
 } from "lucide-react";
 import ReportPageHeader from "@/components/new-ui/layout/report-page-header";
 import { ReportSection } from "@/components/new-ui/layout/report-section";
@@ -100,6 +101,14 @@ export default function PromosClient({
 
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+    const [openingId, setOpeningId] = useState<string | null>(null);
+
+    const handleOpenPromo = (id: string) => {
+        setOpeningId(id);
+        startTransition(() => {
+            router.push(`/marketing/promos/${id}`);
+        });
+    };
 
     const filteredPromos = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -336,12 +345,14 @@ export default function PromosClient({
                                                 <TableCell className="py-2 px-3">
                                                     <button
                                                         type="button"
-                                                        onClick={() =>
-                                                            router.push(`/marketing/promos/${p.id}`)
-                                                        }
-                                                        className="text-left font-semibold text-foreground hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                                                        disabled={openingId === p.id}
+                                                        onClick={() => handleOpenPromo(p.id)}
+                                                        className="text-left font-semibold text-foreground hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors inline-flex items-center gap-1.5 disabled:opacity-70"
                                                     >
                                                         {p.promo_name}
+                                                        {openingId === p.id && (
+                                                            <Loader2 className="w-3 h-3 animate-spin text-indigo-600" />
+                                                        )}
                                                     </button>
                                                     <div className="text-[10px] text-muted-foreground font-mono">
                                                         {hsCount} code(s) HS
@@ -395,8 +406,8 @@ export default function PromosClient({
                                                             <div className="h-1.5 w-20 bg-muted rounded-full overflow-hidden">
                                                                 <div
                                                                     className={`h-full ${pct >= 85
-                                                                            ? "bg-rose-500"
-                                                                            : "bg-indigo-500"
+                                                                        ? "bg-rose-500"
+                                                                        : "bg-indigo-500"
                                                                         }`}
                                                                     style={{ width: `${pct}%` }}
                                                                 />
@@ -474,12 +485,19 @@ export default function PromosClient({
                                                         <Button
                                                             variant="ghost"
                                                             size="sm"
-                                                            onClick={() =>
-                                                                router.push(`/marketing/promos/${p.id}`)
-                                                            }
+                                                            disabled={openingId === p.id}
+                                                            onClick={() => handleOpenPromo(p.id)}
                                                             className="h-6 px-2 text-[11px] gap-1"
                                                         >
-                                                            <ExternalLink className="w-3 h-3" /> Ouvrir
+                                                            {openingId === p.id ? (
+                                                                <>
+                                                                    <Loader2 className="w-3 h-3 animate-spin" /> Chargement...
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <ExternalLink className="w-3 h-3" /> Ouvrir
+                                                                </>
+                                                            )}
                                                         </Button>
                                                         <Button
                                                             variant="ghost"

@@ -48,13 +48,16 @@ export default function PromoDetailClient({
     const [activeTab, setActiveTab] = useState<ActiveTab>("catalog");
 
     // État Catalogue (Tab 1)
-    const [catalog, setCatalog] = useState<CatalogPageResult>(initial.initialCatalog);
+    const [catalog, setCatalog] = useState<CatalogPageResult>(
+        initial.initialCatalog
+    );
     const [catalogLoading, setCatalogLoading] = useState(false);
     const [searchInput, setSearchInput] = useState("");
     const [appliedSearch, setAppliedSearch] = useState("");
     const [shopId, setShopId] = useState("all");
     const [categoryId, setCategoryId] = useState("all");
     const [segment, setSegment] = useState("all");
+    const [brandId, setBrandId] = useState("all");
     const [page, setPage] = useState(1);
 
     // État Articles Promo (Tab 2)
@@ -92,6 +95,7 @@ export default function PromoDetailClient({
             shopId: string;
             categoryId: string;
             segment: string;
+            brandId: string;
             refresh?: boolean;
         }) => {
             setCatalogLoading(true);
@@ -103,14 +107,19 @@ export default function PromoDetailClient({
                     shopId: p.shopId,
                     categoryId: p.categoryId,
                     segment: p.segment,
+                    brandId: p.brandId,
                 });
                 if (p.refresh) params.set("refresh", "1");
 
-                const res = await fetch(`/api/marketing/promos/catalog?${params.toString()}`);
+                const res = await fetch(
+                    `/api/marketing/promos/catalog?${params.toString()}`
+                );
                 if (!res.ok) throw new Error("Impossible de charger le catalogue Odoo");
                 setCatalog((await res.json()) as CatalogPageResult);
             } catch (err) {
-                toast.error(err instanceof Error ? err.message : "Erreur chargement catalogue");
+                toast.error(
+                    err instanceof Error ? err.message : "Erreur chargement catalogue"
+                );
             } finally {
                 setCatalogLoading(false);
             }
@@ -122,7 +131,8 @@ export default function PromoDetailClient({
         appliedSearch.trim() !== "" ||
         shopId !== "all" ||
         categoryId !== "all" ||
-        segment !== "all";
+        segment !== "all" ||
+        brandId !== "all";
 
     const handleAddToPromo = useCallback(
         async (row: CatalogHsRow) => {
@@ -187,7 +197,9 @@ export default function PromoDetailClient({
             }
 
             setSelectedItems((prev) =>
-                prev.map((it) => (it.id === item.id ? { ...it, promo_price: newPrice } : it))
+                prev.map((it) =>
+                    it.id === item.id ? { ...it, promo_price: newPrice } : it
+                )
             );
             toast.success(`Prix promo mis à jour pour ${item.hs_code}`);
         },
@@ -217,7 +229,9 @@ export default function PromoDetailClient({
             toast.error(res.error);
             return;
         }
-        toast.success(next === "active" ? "Promotion activée" : "Promotion mise en pause");
+        toast.success(
+            next === "active" ? "Promotion activée" : "Promotion mise en pause"
+        );
         startTransition(() => router.refresh());
     };
 
@@ -229,8 +243,14 @@ export default function PromoDetailClient({
         window.location.href = `/api/marketing/promos/${promo.id}/export`;
     };
 
-    const totalSelectedStock = selectedItems.reduce((s, i) => s + i.totalStock, 0);
-    const totalSelectedVariants = selectedItems.reduce((s, i) => s + i.variantCount, 0);
+    const totalSelectedStock = selectedItems.reduce(
+        (s, i) => s + i.totalStock,
+        0
+    );
+    const totalSelectedVariants = selectedItems.reduce(
+        (s, i) => s + i.variantCount,
+        0
+    );
 
     return (
         <div>
@@ -253,6 +273,7 @@ export default function PromoDetailClient({
                         shopId,
                         categoryId,
                         segment,
+                        brandId,
                         refresh: true,
                     });
                     startTransition(() => router.refresh());
@@ -375,6 +396,7 @@ export default function PromoDetailClient({
                         shopId={shopId}
                         categoryId={categoryId}
                         segment={segment}
+                        brandId={brandId}
                         hasActiveFilters={hasActiveFilters}
                         selectedHsSet={selectedHsSet}
                         addingHs={addingHs}
@@ -383,22 +405,62 @@ export default function PromoDetailClient({
                             e.preventDefault();
                             setPage(1);
                             setAppliedSearch(searchInput);
-                            fetchCatalog({ page: 1, search: searchInput, shopId, categoryId, segment });
+                            fetchCatalog({
+                                page: 1,
+                                search: searchInput,
+                                shopId,
+                                categoryId,
+                                segment,
+                                brandId,
+                            });
                         }}
                         onShopChange={(val) => {
                             setShopId(val);
                             setPage(1);
-                            fetchCatalog({ page: 1, search: appliedSearch, shopId: val, categoryId, segment });
+                            fetchCatalog({
+                                page: 1,
+                                search: appliedSearch,
+                                shopId: val,
+                                categoryId,
+                                segment,
+                                brandId,
+                            });
                         }}
                         onCategoryChange={(val) => {
                             setCategoryId(val);
                             setPage(1);
-                            fetchCatalog({ page: 1, search: appliedSearch, shopId, categoryId: val, segment });
+                            fetchCatalog({
+                                page: 1,
+                                search: appliedSearch,
+                                shopId,
+                                categoryId: val,
+                                segment,
+                                brandId,
+                            });
                         }}
                         onSegmentChange={(val) => {
                             setSegment(val);
                             setPage(1);
-                            fetchCatalog({ page: 1, search: appliedSearch, shopId, categoryId, segment: val });
+                            fetchCatalog({
+                                page: 1,
+                                search: appliedSearch,
+                                shopId,
+                                categoryId,
+                                segment: val,
+                                brandId,
+                            });
+                        }}
+                        onBrandChange={(val) => {
+                            setBrandId(val);
+                            setPage(1);
+                            fetchCatalog({
+                                page: 1,
+                                search: appliedSearch,
+                                shopId,
+                                categoryId,
+                                segment,
+                                brandId: val,
+                            });
                         }}
                         onResetFilters={() => {
                             setSearchInput("");
@@ -406,12 +468,27 @@ export default function PromoDetailClient({
                             setShopId("all");
                             setCategoryId("all");
                             setSegment("all");
+                            setBrandId("all");
                             setPage(1);
-                            fetchCatalog({ page: 1, search: "", shopId: "all", categoryId: "all", segment: "all" });
+                            fetchCatalog({
+                                page: 1,
+                                search: "",
+                                shopId: "all",
+                                categoryId: "all",
+                                segment: "all",
+                                brandId: "all",
+                            });
                         }}
                         onPageChange={(nextPage) => {
                             setPage(nextPage);
-                            fetchCatalog({ page: nextPage, search: appliedSearch, shopId, categoryId, segment });
+                            fetchCatalog({
+                                page: nextPage,
+                                search: appliedSearch,
+                                shopId,
+                                categoryId,
+                                segment,
+                                brandId,
+                            });
                         }}
                         onAddToPromo={handleAddToPromo}
                     />
@@ -420,7 +497,9 @@ export default function PromoDetailClient({
                         items={selectedItems}
                         priceDrafts={priceDrafts}
                         savingItemId={savingItemId}
-                        onDraftChange={(id, val) => setPriceDrafts((prev) => ({ ...prev, [id]: val }))}
+                        onDraftChange={(id, val) =>
+                            setPriceDrafts((prev) => ({ ...prev, [id]: val }))
+                        }
                         onSavePrice={handleSavePrice}
                         onRemoveItem={handleRemoveItem}
                     />
