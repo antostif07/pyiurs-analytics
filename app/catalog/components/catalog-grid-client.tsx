@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import ProductImage from "@/app/marketing/components/ProductImage";
+import ProductImage from "@/components/new-ui/ProductImage";
 import { CatalogProduct } from "../services";
 
 interface CatalogGridClientProps {
@@ -17,7 +17,7 @@ export default function CatalogGridClient({ products, initialPage }: CatalogGrid
   // ✅ ASTUCE PRO : Si le serveur nous envoie de nouveaux produits (changement de filtre), on remet la page à 1
   useEffect(() => {
     setCurrentPage(1);
-  },[products]);
+  }, [products]);
 
   // Calcul instantané des produits à afficher
   const totalPages = Math.ceil(products.length / itemsPerPage);
@@ -26,11 +26,11 @@ export default function CatalogGridClient({ products, initialPage }: CatalogGrid
 
   const handlePageChange = (newPage: number) => {
     setCurrentPage(newPage);
-    
+
     const params = new URLSearchParams(window.location.search);
     params.set("page", newPage.toString());
     window.history.replaceState(null, '', `?${params.toString()}`);
-    
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -56,10 +56,9 @@ export default function CatalogGridClient({ products, initialPage }: CatalogGrid
               <div className="w-full h-full relative group-hover:scale-105 transition-transform duration-300">
                 <ProductImage src={product.imageUrl} alt={product.name} />
               </div>
-              <div className={`absolute top-3 right-3 px-2.5 py-1 text-xs font-bold rounded-lg shadow-sm backdrop-blur-md ${
-                product.stockAvailable > 5 ? 'bg-emerald-500/90 text-white' : 
-                product.stockAvailable > 0 ? 'bg-orange-500/90 text-white' : 'bg-red-500/90 text-white'
-              }`}>
+              <div className={`absolute top-3 right-3 px-2.5 py-1 text-xs font-bold rounded-lg shadow-sm backdrop-blur-md ${product.stockAvailable > 5 ? 'bg-emerald-500/90 text-white' :
+                  product.stockAvailable > 0 ? 'bg-orange-500/90 text-white' : 'bg-red-500/90 text-white'
+                }`}>
                 {product.stockAvailable > 0 ? `${product.stockAvailable} en stock` : 'Rupture'}
               </div>
             </div>

@@ -1,46 +1,67 @@
-import { NavGroup } from "@/components/new-ui/layout/app-sidebar";
-import { 
-  LayoutDashboard, 
-  Megaphone, 
-  MessageSquare, 
-  BarChart3, 
-  Users2, 
-  Zap,
-  Settings,
-  CalendarDays
+import type { NavGroup } from "@/components/new-ui/layout/app-sidebar";
+import type { UserRole } from "@/lib/constants";
+import {
+  LayoutDashboard,
+  Percent,
+  CalendarDays,
+  TrendingUp,
+  Coins,
 } from "lucide-react";
+
+const MARKETING_ROLES: UserRole[] = ["admin", "manager"];
 
 export const MARKETING_NAV_GROUPS: NavGroup[] = [
   {
-    id: "analytics-group",
-    title: "Analyse",
+    id: "overview-group",
+    title: "Pilotage",
     items: [
-      { label: "Vue d'ensemble", path: "/marketing", icon: LayoutDashboard, id: "overview" },
-      { label: "Analyses avancées", path: "/marketing/analytics", icon: BarChart3, id: "advanced-analytics" },
+      {
+        id: "marketing-overview",
+        label: "Vue d'ensemble",
+        icon: LayoutDashboard,
+        path: "/marketing",
+        roles: MARKETING_ROLES,
+      },
     ],
   },
   {
-    id: "ops-group",
-    title: "Opérations",
+    id: "promos-group",
+    title: "Offres & Promotions",
     items: [
-      { label: "Calendrier Planing", path: "/marketing/calendar", icon: CalendarDays, id: "calendar" },
-      { label: "Campagnes Ads", path: "/marketing/campaigns", icon: Megaphone, id: "campaigns" },
-      { label: "WeShindi (WhatsApp)", path: "/marketing/whatsapp", icon: MessageSquare, id: "whatsapp" },
+      {
+        id: "active-promos",
+        label: "Gestion des Promos",
+        icon: Percent,
+        path: "/marketing/promos",
+        roles: MARKETING_ROLES,
+      },
     ],
   },
   {
-    id: "assets-group",
-    title: "Actifs",
+    id: "campaigns-group",
+    title: "Acquisition & Fidélité",
     items: [
-      { label: "Audiences", path: "/marketing/audiences", icon: Users2, id: "audiences" },
-      { label: "Automatisations", path: "/marketing/automation", icon: Zap, id: "automation" },
-    ],
-  },
-  {
-    id: "system-group",
-    title: "Système",
-    items: [
-      { label: "Configuration", path: "/marketing/settings", icon: Settings, id: "settings" },
+      {
+        id: "marketing-calendar",
+        label: "Calendrier Marketing",
+        icon: CalendarDays,
+        path: "/marketing/calendar",
+        roles: MARKETING_ROLES,
+      },
+      {
+        id: "marketing-roi",
+        label: "Analytique & ROI",
+        icon: TrendingUp,
+        path: "/marketing/roi",
+        roles: MARKETING_ROLES,
+      },
+      {
+        id: "loyalty-program",
+        label: "Programme Fidélité",
+        icon: Coins,
+        path: "/marketing/loyalty",
+        roles: MARKETING_ROLES,
+      },
     ],
   },
 ];

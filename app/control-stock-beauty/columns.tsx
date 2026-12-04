@@ -10,7 +10,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import ProductImage from "../marketing/components/ProductImage";
+import ProductImage from "../../components/new-ui/ProductImage";
 
 // --- Utilitaires ---
 
@@ -43,16 +43,16 @@ const SortableHeader = ({ column, title, align = "center" }: { column: Column<Co
 }
 
 // Composant Image + Tooltip
-function ProductNameWithTooltip({ name, brand, color, hs_code }: { 
+function ProductNameWithTooltip({ name, brand, color, hs_code }: {
   name: string; brand: string; color: string; hs_code: string;
 }) {
   const imageUrl = `https://images.bybkm.fr/${hs_code}_`;
-  
+
   return (
     <div className="flex space-x-2 w-96">
       <div className="h-16 w-16 relative">
-         {/* Ajoute un fallback si l'image n'existe pas ou utilise next/image si possible */}
-        <ProductImage src={`${imageUrl}.jpg`} alt={name} /> 
+        {/* Ajoute un fallback si l'image n'existe pas ou utilise next/image si possible */}
+        <ProductImage src={`${imageUrl}.jpg`} alt={name} />
       </div>
       <div className="py-2 flex-1 min-w-0">
         <TooltipProvider>
@@ -88,7 +88,7 @@ export const controlStockBeautyColumns: ColumnDef<ControlStockBeautyModel>[] = [
     accessorKey: "name",
     header: ({ column }) => <SortableHeader column={column} title="Produit" align="left" />,
     cell: ({ row }) => (
-      <ProductNameWithTooltip 
+      <ProductNameWithTooltip
         name={row.getValue("name")}
         brand={row.original.brand}
         color={row.original.color}
@@ -141,9 +141,9 @@ export const controlStockBeautyColumns: ColumnDef<ControlStockBeautyModel>[] = [
     },
     size: 80,
   },
-  
+
   // --- Colonnes de Stock par Boutique (Maintenant Triables) ---
-  
+
   {
     accessorKey: "stock_P24",
     header: ({ column }) => <SortableHeader column={column} title="P.24" />,
@@ -200,8 +200,8 @@ export const controlStockBeautyColumns: ColumnDef<ControlStockBeautyModel>[] = [
     // AccessorFn permet de dire à la table : "Voici la valeur à utiliser pour le tri"
     // Ici on utilise le timestamp de la date recommandée, ou 0 si pas de date
     accessorFn: (row) => {
-        if (!row.recommended_reorder_date) return -1; // Les nulls en dernier ou premier selon le tri
-        return new Date(row.recommended_reorder_date).getTime();
+      if (!row.recommended_reorder_date) return -1; // Les nulls en dernier ou premier selon le tri
+      return new Date(row.recommended_reorder_date).getTime();
     },
     header: ({ column }) => <SortableHeader column={column} title="Réappro." align="left" />,
     cell: ({ row }) => {

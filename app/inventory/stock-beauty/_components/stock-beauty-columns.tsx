@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { ColumnRangeFilter } from "@/app/inventory/stock-femme/_components/column-range-filter";
 
 import type { StockBeautyModel } from "../_lib/types";
-import ProductImage from "@/app/marketing/components/ProductImage";
+import ProductImage from "@/components/new-ui/ProductImage";
 
 const getStockColor = (qty: number): string => {
     if (qty <= 0) return "bg-black text-white";

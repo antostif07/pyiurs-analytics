@@ -1,7 +1,7 @@
 import { TrendingUp, TrendingDown, DollarSign, ShoppingBag, CreditCard, Award, AlertTriangle, LineChart } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getFemmeDashboardData } from "@/lib/odoo/femme.services";
-import ProductImage from "../marketing/components/ProductImage";
+import ProductImage from "../../components/new-ui/ProductImage";
 import DailySalesChart from "./components/DailySalesChart";
 
 export const dynamic = 'force-dynamic';
@@ -25,7 +25,7 @@ export default async function AnalyseFemmeDashboard() {
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-8">
-      
+
       {/* HEADER */}
       <div>
         <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Dashboard Femme</h1>
@@ -34,7 +34,7 @@ export default async function AnalyseFemmeDashboard() {
 
       {/* KPI CARDS (Haut de page) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        
+
         {/* CARTE 1 : CHIFFRE D'AFFAIRES */}
         <Card className="shadow-sm border-slate-200">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -107,7 +107,7 @@ export default async function AnalyseFemmeDashboard() {
         <Card className="shadow-sm border-slate-200">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
-              <Award className="w-5 h-5 text-amber-500" /> 
+              <Award className="w-5 h-5 text-amber-500" />
               Top 5 Bestsellers (Mois en cours)
             </CardTitle>
           </CardHeader>
@@ -116,14 +116,13 @@ export default async function AnalyseFemmeDashboard() {
               {stats.topProducts.map((product, index) => (
                 <div key={product.id} className="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-100 transition-colors">
                   <div className="flex items-center gap-3">
-                    
+
                     {/* 1. Le Rank (#1, #2...) */}
-                    <div className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center font-bold text-sm ${
-                      index === 0 ? 'bg-amber-100 text-amber-700' :
-                      index === 1 ? 'bg-slate-200 text-slate-700' :
-                      index === 2 ? 'bg-orange-100 text-orange-800' :
-                      'bg-slate-100 text-slate-500'
-                    }`}>
+                    <div className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center font-bold text-sm ${index === 0 ? 'bg-amber-100 text-amber-700' :
+                        index === 1 ? 'bg-slate-200 text-slate-700' :
+                          index === 2 ? 'bg-orange-100 text-orange-800' :
+                            'bg-slate-100 text-slate-500'
+                      }`}>
                       #{index + 1}
                     </div>
 
@@ -150,7 +149,7 @@ export default async function AnalyseFemmeDashboard() {
                     </div>
 
                   </div>
-                  
+
                   {/* 4. Le Revenu (Marge/CA) */}
                   <div className="text-right font-bold text-slate-900 bg-slate-50 px-3 py-1.5 rounded-lg">
                     {product.revenue.toLocaleString('fr-FR', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
@@ -164,7 +163,7 @@ export default async function AnalyseFemmeDashboard() {
         <Card className="shadow-sm border-slate-200">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
-              <AlertTriangle className="w-5 h-5 text-red-500" /> 
+              <AlertTriangle className="w-5 h-5 text-red-500" />
               Flop 5 : Ventes Lentes (Slow Movers)
             </CardTitle>
             <p className="text-xs text-slate-500 font-normal mt-1">

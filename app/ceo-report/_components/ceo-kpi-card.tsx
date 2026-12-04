@@ -2,6 +2,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,10 @@ export interface CeoKpiCardProps {
         /** Période de référence affichée (ex: "vs mois dernier") */
         label?: string;
     };
+    /** Rend la carte cliquable via Next Link */
+    href?: string;
+    /** Action au clic (si pas de href) */
+    onClick?: () => void;
     isLoading?: boolean;
     className?: string;
 }
@@ -53,6 +58,8 @@ export default function CeoKpiCard({
     iconBg = "bg-sky-50 dark:bg-sky-950/50",
     valueColor = "text-foreground",
     delta,
+    href,
+    onClick,
     isLoading = false,
     className,
 }: CeoKpiCardProps) {
@@ -79,16 +86,24 @@ export default function CeoKpiCard({
                 ? ArrowUpRight
                 : ArrowDownRight;
 
-    return (
-        <div
-            className={cn(
-                "rounded-lg border border-border/60 bg-card p-3 shadow-2xs transition-colors hover:bg-accent/30",
-                className,
-            )}
-        >
+    const isInteractive = Boolean(href || onClick);
+
+    const cardClasses = cn(
+        "group block h-full w-full text-left rounded-lg border border-border/60 bg-card p-3 shadow-2xs transition-colors",
+        isInteractive
+            ? "cursor-pointer hover:bg-accent/40 hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            : "hover:bg-accent/30",
+        className,
+    );
+
+    const content = (
+        <>
             <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 truncate">
-                    {label}
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 truncate inline-flex items-center gap-1">
+                    <span className="truncate">{label}</span>
+                    {isInteractive && (
+                        <ArrowUpRight className="w-3 h-3 opacity-0 -translate-x-0.5 transition-all group-hover:opacity-75 group-hover:translate-x-0 shrink-0" />
+                    )}
                 </span>
                 <div className={cn("p-1 rounded-md shrink-0", iconBg, iconColor)}>
                     {icon}
@@ -140,6 +155,24 @@ export default function CeoKpiCard({
                     </>
                 )}
             </div>
-        </div>
+        </>
     );
+
+    if (href) {
+        return (
+            <Link href={href} className={cardClasses}>
+                {content}
+            </Link>
+        );
+    }
+
+    if (onClick) {
+        return (
+            <button type="button" onClick={onClick} className={cardClasses}>
+                {content}
+            </button>
+        );
+    }
+
+    return <div className={cardClasses}>{content}</div>;
 }

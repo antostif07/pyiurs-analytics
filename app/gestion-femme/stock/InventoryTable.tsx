@@ -11,20 +11,20 @@ import {
 } from '@tanstack/react-table';
 import { getPaginatedInventory, InventoryGroup } from './actions';
 import { ArrowUpDown, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
-import ProductImage from '@/app/marketing/components/ProductImage';
+import ProductImage from '@/components/new-ui/ProductImage';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 
-function ProductNameWithTooltip({ name, brand, color, hs_code }: { 
+function ProductNameWithTooltip({ name, brand, color, hs_code }: {
   name: string; brand: string; color: string; hs_code: string;
 }) {
   const imageUrl = `http://pyiurs.com/images/images/${hs_code}_`;
-  
+
   return (
     <div className="flex space-x-2 w-96">
       <div className="h-16 w-16 relative">
-         {/* Ajoute un fallback si l'image n'existe pas ou utilise next/image si possible */}
-        <ProductImage src={`${imageUrl}.jpg`} alt={name} /> 
+        {/* Ajoute un fallback si l'image n'existe pas ou utilise next/image si possible */}
+        <ProductImage src={`${imageUrl}.jpg`} alt={name} />
       </div>
       <div className="py-2 flex-1 min-w-0">
         <TooltipProvider>
@@ -82,118 +82,118 @@ function StockBadge({ qty }: { qty: number }) {
 }
 
 const columns: ColumnDef<InventoryGroup>[] = [
-    {
-        accessorKey: "firstName",
-        header: ({ column }) => <SortableHeader column={column} title="Produit" align="left" />,
-        cell: ({ row }: { row: any }) => {
-            console.log(row.original);
-            
-            return (
-        <ProductNameWithTooltip 
-            name={row.getValue("firstName")}
-            brand={row.original.brand}
-            color={row.original.gamme}
-            hs_code={row.original.hsCode}
+  {
+    accessorKey: "firstName",
+    header: ({ column }) => <SortableHeader column={column} title="Produit" align="left" />,
+    cell: ({ row }: { row: any }) => {
+      console.log(row.original);
+
+      return (
+        <ProductNameWithTooltip
+          name={row.getValue("firstName")}
+          brand={row.original.brand}
+          color={row.original.gamme}
+          hs_code={row.original.hsCode}
         />
-        )
-        },
-        enableResizing: false,
+      )
     },
-    {
-        accessorKey: "totalPurchased",
-        header: ({ column }) => <SortableHeader column={column} title="Achts" />,
-        cell: ({ row }) => (
-        <div className="text-center font-bold text-blue-600 text-sm">
-            {row.original.totalPurchased.toLocaleString()}
-        </div>
-        ),
-    },
-    {
-        accessorKey: "totalReceived",
-        header: ({ column }) => <SortableHeader column={column} title="Reçu" />,
-        cell: ({ row }) => (
-        <div className="text-center font-bold text-emerald-600">
-            {row.original.totalReceived.toLocaleString()}
-        </div>
-        ),
-    },
-    {
-        accessorKey: "totalResidual",
-        header: ({ column }) => <SortableHeader column={column} title="Rliq" />,
-        cell: ({ row }) => (
-        <div className={`text-center font-bold ${row.original.totalResidual > 0 ? 'text-gray-400' : 'text-gray-200'}`}>
-            {row.original.totalResidual.toLocaleString()}
-        </div>
-        ),
-    },
-    {
-        accessorKey: "totalSold",
-        header: ({ column }) => <SortableHeader column={column} title="Vendu" />,
-        cell: ({ row }) => (
-        <div className="text-center font-bold text-purple-600">
-            {row.original.totalSold.toLocaleString()}
-        </div>
-        ),
-    },
-    {
-        accessorKey: "totalStock", // C'est notre "Dispo" (Somme des boutiques)
-        header: ({ column }) => <SortableHeader column={column} title="Dispo" />,
-        cell: ({ row }) => <StockBadge qty={row.original.totalStock} />,
-    },
-    {
-        accessorKey: "stock_24",
-        header: ({ column }) => <SortableHeader column={column} title="P.24" />,
-        cell: ({ row }) => (
-        <div className="text-center font-medium text-gray-600">
-            {row.original.stock_pbc.toLocaleString()}
-        </div>
-        ),
-    },
-    {
-        accessorKey: "stock_mto",
-        header: ({ column }) => <SortableHeader column={column} title="P.MTO" />,
-        cell: ({ row }) => (
-        <div className="text-center font-medium text-gray-600">
-            {row.original.stock_pbc.toLocaleString()}
-        </div>
-        ),
-    },
-    {
-        accessorKey: "stock_lmb",
-        header: ({ column }) => <SortableHeader column={column} title="P.LMB" />,
-        cell: ({ row }) => (
-        <div className="text-center font-medium text-gray-600">
-            {row.original.stock_pbc.toLocaleString()}
-        </div>
-        ),
-    },
-    {
-        accessorKey: "stock_ktm",
-        header: ({ column }) => <SortableHeader column={column} title="P.KTM" />,
-        cell: ({ row }) => (
-        <div className="text-center font-medium text-gray-600">
-            {row.original.stock_pbc.toLocaleString()}
-        </div>
-        ),
-    },
-    {
-        accessorKey: "stock_onl",
-        header: ({ column }) => <SortableHeader column={column} title="P.ONL" />,
-        cell: ({ row }) => (
-        <div className="text-center font-medium text-gray-600">
-            {row.original.stock_pbc.toLocaleString()}
-        </div>
-        ),
-    },
-    {
-        accessorKey: "stock_pbc",
-        header: ({ column }) => <SortableHeader column={column} title="P.BC" />,
-        cell: ({ row }) => (
-        <div className="text-center font-medium text-gray-600">
-            {row.original.stock_pbc.toLocaleString()}
-        </div>
-        ),
-    },
+    enableResizing: false,
+  },
+  {
+    accessorKey: "totalPurchased",
+    header: ({ column }) => <SortableHeader column={column} title="Achts" />,
+    cell: ({ row }) => (
+      <div className="text-center font-bold text-blue-600 text-sm">
+        {row.original.totalPurchased.toLocaleString()}
+      </div>
+    ),
+  },
+  {
+    accessorKey: "totalReceived",
+    header: ({ column }) => <SortableHeader column={column} title="Reçu" />,
+    cell: ({ row }) => (
+      <div className="text-center font-bold text-emerald-600">
+        {row.original.totalReceived.toLocaleString()}
+      </div>
+    ),
+  },
+  {
+    accessorKey: "totalResidual",
+    header: ({ column }) => <SortableHeader column={column} title="Rliq" />,
+    cell: ({ row }) => (
+      <div className={`text-center font-bold ${row.original.totalResidual > 0 ? 'text-gray-400' : 'text-gray-200'}`}>
+        {row.original.totalResidual.toLocaleString()}
+      </div>
+    ),
+  },
+  {
+    accessorKey: "totalSold",
+    header: ({ column }) => <SortableHeader column={column} title="Vendu" />,
+    cell: ({ row }) => (
+      <div className="text-center font-bold text-purple-600">
+        {row.original.totalSold.toLocaleString()}
+      </div>
+    ),
+  },
+  {
+    accessorKey: "totalStock", // C'est notre "Dispo" (Somme des boutiques)
+    header: ({ column }) => <SortableHeader column={column} title="Dispo" />,
+    cell: ({ row }) => <StockBadge qty={row.original.totalStock} />,
+  },
+  {
+    accessorKey: "stock_24",
+    header: ({ column }) => <SortableHeader column={column} title="P.24" />,
+    cell: ({ row }) => (
+      <div className="text-center font-medium text-gray-600">
+        {row.original.stock_pbc.toLocaleString()}
+      </div>
+    ),
+  },
+  {
+    accessorKey: "stock_mto",
+    header: ({ column }) => <SortableHeader column={column} title="P.MTO" />,
+    cell: ({ row }) => (
+      <div className="text-center font-medium text-gray-600">
+        {row.original.stock_pbc.toLocaleString()}
+      </div>
+    ),
+  },
+  {
+    accessorKey: "stock_lmb",
+    header: ({ column }) => <SortableHeader column={column} title="P.LMB" />,
+    cell: ({ row }) => (
+      <div className="text-center font-medium text-gray-600">
+        {row.original.stock_pbc.toLocaleString()}
+      </div>
+    ),
+  },
+  {
+    accessorKey: "stock_ktm",
+    header: ({ column }) => <SortableHeader column={column} title="P.KTM" />,
+    cell: ({ row }) => (
+      <div className="text-center font-medium text-gray-600">
+        {row.original.stock_pbc.toLocaleString()}
+      </div>
+    ),
+  },
+  {
+    accessorKey: "stock_onl",
+    header: ({ column }) => <SortableHeader column={column} title="P.ONL" />,
+    cell: ({ row }) => (
+      <div className="text-center font-medium text-gray-600">
+        {row.original.stock_pbc.toLocaleString()}
+      </div>
+    ),
+  },
+  {
+    accessorKey: "stock_pbc",
+    header: ({ column }) => <SortableHeader column={column} title="P.BC" />,
+    cell: ({ row }) => (
+      <div className="text-center font-medium text-gray-600">
+        {row.original.stock_pbc.toLocaleString()}
+      </div>
+    ),
+  },
 ];
 
 export default function InventoryTable() {
@@ -207,13 +207,13 @@ export default function InventoryTable() {
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
-      
+
       // On extrait les infos de tri pour l'envoyer au serveur
       const sortBy = sorting.length > 0 ? sorting[0].id : 'totalStock';
       const sortDesc = sorting.length > 0 ? sorting[0].desc : true;
 
       const result = await getPaginatedInventory(pageIndex, pageSize, sortBy, sortDesc);
-      
+
       setData(result.data);
       setTotalCount(result.totalCount);
       setLoading(false);
@@ -225,9 +225,9 @@ export default function InventoryTable() {
     data,
     columns,
     pageCount: Math.ceil(totalCount / pageSize),
-    state: { 
-        pagination: { pageIndex, pageSize },
-        sorting
+    state: {
+      pagination: { pageIndex, pageSize },
+      sorting
     },
     onPaginationChange: setPagination,
     onSortingChange: setSorting,

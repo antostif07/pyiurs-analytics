@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { ArrowRight, Loader2, MessageSquare } from "lucide-react";
 import Link from "next/link";
-import ProductImage from "@/app/marketing/components/ProductImage";
+import ProductImage from "@/components/new-ui/ProductImage";
 
 export default function AlertRow({ item }: { item: any }) {
     const [status, setStatus] = useState(item.status);
@@ -45,17 +45,16 @@ export default function AlertRow({ item }: { item: any }) {
             </td>
             <td className="px-4 py-4">
                 {/* SELECT DE STATUT D'ACTION */}
-                <Select 
-                    value={status} 
+                <Select
+                    value={status}
                     onValueChange={(val) => {
                         setStatus(val);
                         handleSave(val);
                     }}
                 >
-                    <SelectTrigger className={`h-8 text-[10px] font-black uppercase rounded-lg border-none shadow-none ${
-                        status === 'reordered' ? 'bg-blue-100 text-blue-700' : 
-                        status === 'out_of_stock' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'
-                    }`}>
+                    <SelectTrigger className={`h-8 text-[10px] font-black uppercase rounded-lg border-none shadow-none ${status === 'reordered' ? 'bg-blue-100 text-blue-700' :
+                            status === 'out_of_stock' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'
+                        }`}>
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -69,7 +68,7 @@ export default function AlertRow({ item }: { item: any }) {
             <td className="px-4 py-4">
                 <div className="relative group/note">
                     <MessageSquare size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-300 group-focus-within/note:text-rose-500" />
-                    <Input 
+                    <Input
                         placeholder="Ajouter une note..."
                         className="h-8 pl-8 border-transparent bg-gray-50/50 text-[11px] rounded-lg focus:bg-white focus:border-gray-200"
                         value={notes}

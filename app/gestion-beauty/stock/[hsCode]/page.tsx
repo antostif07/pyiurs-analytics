@@ -7,10 +7,10 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import ProductImage from "@/app/marketing/components/ProductImage";
+import ProductImage from "@/components/new-ui/ProductImage";
 
 export default async function HSCodeDetailPage({ params }: { params: Promise<{ hsCode: string }> }) {
-    const {hsCode} = await params
+    const { hsCode } = await params
     const data = await getHSCodeDetails(hsCode);
     const ai = data.tracker?.ai_prediction_data;
     const productName = data.tracker?.product_name_base || "Produit Beauty";
@@ -33,9 +33,9 @@ export default async function HSCodeDetailPage({ params }: { params: Promise<{ h
             <div className="flex flex-col md:flex-row items-center md:items-end gap-8 bg-white p-8 rounded-[40px] shadow-sm border border-gray-50 relative overflow-hidden">
                 {/* CONTAINER IMAGE PRO */}
                 <div className="w-48 h-48 rounded-xl overflow-hidden bg-gray-50 border border-gray-100 shrink-0 shadow-inner group">
-                    <ProductImage 
-                        src={`https://images.pyiurs.com/images/${hsCode}_.jpg`} 
-                        alt={productName} 
+                    <ProductImage
+                        src={`https://images.pyiurs.com/images/${hsCode}_.jpg`}
+                        alt={productName}
                     />
                 </div>
 
@@ -61,7 +61,7 @@ export default async function HSCodeDetailPage({ params }: { params: Promise<{ h
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                
+
                 {/* SECTION GAUCHE : ANALYSE DES VENTES */}
                 <div className="lg:col-span-2 space-y-8">
                     <Card className="p-8 border-none shadow-sm rounded-[40px] bg-white">
@@ -78,42 +78,42 @@ export default async function HSCodeDetailPage({ params }: { params: Promise<{ h
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {/* STOCK PAR BOUTIQUE */}
                         <Card className="p-8 border-none shadow-sm rounded-xl bg-white">
-        <div className="flex justify-between items-center mb-6">
-            <h3 className="font-black text-[10px] uppercase text-gray-400 tracking-widest flex items-center gap-2">
-                <MapPin size={14} className="text-rose-500" /> Répartition Boutique
-            </h3>
-            {/* CALCUL ET AFFICHAGE DU TOTAL */}
-            <Badge className="bg-gray-900 text-white border-none px-3 py-1 rounded-lg text-[10px] font-black uppercase">
-                Total: {data.locations.reduce((acc: number, loc: any) => acc + loc.qty, 0)} pcs
-            </Badge>
-        </div>
-
-        <div className="space-y-3">
-            {data.locations.length > 0 ? (
-                <>
-                    {/* LIGNE RÉCAPITULATIVE DU TOTAL (Style Mis en avant) */}
-                    <div className="flex justify-between items-center p-4 bg-gray-900 rounded-2xl mb-4 border border-gray-800">
-                        <span className="text-xs font-black text-rose-400 uppercase italic">Stock Global Disponible</span>
-                        <span className="font-black text-white text-lg">
-                            {data.locations.reduce((acc: number, loc: any) => acc + loc.qty, 0)}
-                        </span>
-                    </div>
-
-                    {/* LISTE DES BOUTIQUES */}
-                    <div className="space-y-2 max-h-50 overflow-y-auto pr-1">
-                        {data.locations.map((loc: any) => (
-                            <div key={loc.name} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl hover:bg-rose-50/30 transition-colors group">
-                                <span className="text-xs font-bold text-gray-600 group-hover:text-rose-900">{loc.name}</span>
-                                <span className="font-black text-gray-900 bg-white px-3 py-1 rounded-lg shadow-xs border border-gray-100">{loc.qty}</span>
+                            <div className="flex justify-between items-center mb-6">
+                                <h3 className="font-black text-[10px] uppercase text-gray-400 tracking-widest flex items-center gap-2">
+                                    <MapPin size={14} className="text-rose-500" /> Répartition Boutique
+                                </h3>
+                                {/* CALCUL ET AFFICHAGE DU TOTAL */}
+                                <Badge className="bg-gray-900 text-white border-none px-3 py-1 rounded-lg text-[10px] font-black uppercase">
+                                    Total: {data.locations.reduce((acc: number, loc: any) => acc + loc.qty, 0)} pcs
+                                </Badge>
                             </div>
-                        ))}
-                    </div>
-                </>
-            ) : (
-                <p className="text-xs text-gray-400 italic text-center py-4">Aucun stock en rayon actuellement.</p>
-            )}
-        </div>
-    </Card>
+
+                            <div className="space-y-3">
+                                {data.locations.length > 0 ? (
+                                    <>
+                                        {/* LIGNE RÉCAPITULATIVE DU TOTAL (Style Mis en avant) */}
+                                        <div className="flex justify-between items-center p-4 bg-gray-900 rounded-2xl mb-4 border border-gray-800">
+                                            <span className="text-xs font-black text-rose-400 uppercase italic">Stock Global Disponible</span>
+                                            <span className="font-black text-white text-lg">
+                                                {data.locations.reduce((acc: number, loc: any) => acc + loc.qty, 0)}
+                                            </span>
+                                        </div>
+
+                                        {/* LISTE DES BOUTIQUES */}
+                                        <div className="space-y-2 max-h-50 overflow-y-auto pr-1">
+                                            {data.locations.map((loc: any) => (
+                                                <div key={loc.name} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl hover:bg-rose-50/30 transition-colors group">
+                                                    <span className="text-xs font-bold text-gray-600 group-hover:text-rose-900">{loc.name}</span>
+                                                    <span className="font-black text-gray-900 bg-white px-3 py-1 rounded-lg shadow-xs border border-gray-100">{loc.qty}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </>
+                                ) : (
+                                    <p className="text-xs text-gray-400 italic text-center py-4">Aucun stock en rayon actuellement.</p>
+                                )}
+                            </div>
+                        </Card>
 
                         {/* RÉSUMÉ IA */}
                         <Card className="p-8 border-none shadow-sm rounded-xl bg-gray-900 text-white">
@@ -136,7 +136,7 @@ export default async function HSCodeDetailPage({ params }: { params: Promise<{ h
                                 {/* {ai?.stockout_date ? format(new Date(ai.stockout_date), 'dd MMMM', { locale: fr }) : "Indisponible"} */}
                             </h3>
                             <p className="text-[10px] font-black uppercase tracking-widest text-rose-200">Date de rupture estimée</p>
-                            
+
                             <div className="mt-8 pt-8 border-t border-white/20 flex justify-between items-center">
                                 <span className="text-[10px] font-bold uppercase text-rose-100 italic">Vitesse de vente</span>
                                 {/* On affiche directement la string renvoyée par l'IA */}

@@ -1,20 +1,20 @@
 "use client"
 
 import React, { useMemo, useState } from 'react'
-import { 
-  ColumnDef, 
-  flexRender, 
-  getCoreRowModel, 
-  useReactTable, 
-  getSortedRowModel, 
-  getExpandedRowModel, 
+import {
+  ColumnDef,
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+  getSortedRowModel,
+  getExpandedRowModel,
   SortingState,
-  ExpandedState 
+  ExpandedState
 } from "@tanstack/react-table"
 import { ChevronRight, ChevronDown, Package, TrendingUp, DollarSign, ShoppingBag, ArrowUpDown } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import ProductImage from '@/app/marketing/components/ProductImage'
+import ProductImage from '@/components/new-ui/ProductImage'
 import { Button } from '@/components/ui/button'
 
 export default function PologDetailClient({ data }: { data: any }) {
@@ -41,17 +41,17 @@ export default function PologDetailClient({ data }: { data: any }) {
         return (
           <div className="flex items-center gap-3 w-90" style={{ paddingLeft: `${row.depth * 1.5}rem` }}>
             {isGroup ? (
-              <button 
-                onClick={row.getToggleExpandedHandler()} 
+              <button
+                onClick={row.getToggleExpandedHandler()}
                 className="cursor-pointer p-1 hover:bg-slate-100 rounded"
               >
                 {row.getIsExpanded() ? <ChevronDown className="h-4 w-4 text-slate-500" /> : <ChevronRight className="h-4 w-4 text-slate-500" />}
               </button>
             ) : <div className="w-6" />}
-            
+
             <div className="relative h-10 w-10 min-w-[40px] rounded-lg border bg-slate-50 overflow-hidden flex items-center justify-center border-slate-100">
               {image ? (
-                <ProductImage src={`https://images.bybkm.fr/${image}`}  alt={'product-image'} />
+                <ProductImage src={`https://images.bybkm.fr/${image}`} alt={'product-image'} />
               ) : (
                 <Package className="h-4 w-4 text-slate-300" />
               )}
@@ -176,42 +176,42 @@ export default function PologDetailClient({ data }: { data: any }) {
           <p className="text-slate-500 text-sm italic">Analyse par HS Code</p>
         </div>
         <div className="flex items-center gap-3">
-            <span className="text-xs font-bold text-slate-400 uppercase">Récupération :</span>
-            <Badge className={`text-sm font-black px-4 ${roi >= 100 ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-blue-600'}`}>
+          <span className="text-xs font-bold text-slate-400 uppercase">Récupération :</span>
+          <Badge className={`text-sm font-black px-4 ${roi >= 100 ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-blue-600'}`}>
             {roi.toFixed(1)}%
-            </Badge>
+          </Badge>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <SummaryCard 
-            title="Ventes Totales" 
-            value={`$${(data?.summary?.totalRevenue ?? 0).toLocaleString()}`} 
-            icon={<DollarSign className="h-4 w-4 text-emerald-600" />} 
+        <SummaryCard
+          title="Ventes Totales"
+          value={`$${(data?.summary?.totalRevenue ?? 0).toLocaleString()}`}
+          icon={<DollarSign className="h-4 w-4 text-emerald-600" />}
         />
-        <SummaryCard 
-            title="Bénéfice Net" 
-            value={`$${(data?.summary?.totalProfit ?? 0).toLocaleString()}`} 
-            icon={<TrendingUp className="h-4 w-4 text-blue-600" />} 
+        <SummaryCard
+          title="Bénéfice Net"
+          value={`$${(data?.summary?.totalProfit ?? 0).toLocaleString()}`}
+          icon={<TrendingUp className="h-4 w-4 text-blue-600" />}
         />
-        <SummaryCard 
-            title="Articles Vendus" 
-            value={(data?.summary?.totalSold ?? 0).toLocaleString()} 
-            icon={<ShoppingBag className="h-4 w-4 text-orange-600" />} 
+        <SummaryCard
+          title="Articles Vendus"
+          value={(data?.summary?.totalSold ?? 0).toLocaleString()}
+          icon={<ShoppingBag className="h-4 w-4 text-orange-600" />}
         />
       </div>
 
       <div className="flex gap-2 mb-4">
-        <Button 
-          variant="outline" 
-          size="sm" 
+        <Button
+          variant="outline"
+          size="sm"
           onClick={() => setExpanded(true)}
         >
           Tout ouvrir
         </Button>
-        <Button 
-          variant="outline" 
-          size="sm" 
+        <Button
+          variant="outline"
+          size="sm"
           onClick={() => setExpanded({})}
         >
           Tout fermer
@@ -219,36 +219,36 @@ export default function PologDetailClient({ data }: { data: any }) {
       </div>
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
-            <table className="w-full text-left">
-                <thead className="bg-slate-50 border-b border-slate-200">
-                    {table.getHeaderGroups().map(hg => (
-                    <tr key={hg.id}>
-                        {hg.headers.map(header => (
-                        <th
-                            key={header.id}
-                            className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest max-w-20"
-                            >
-                            {flexRender(header.column.columnDef.header, header.getContext())}
-                        </th>
-                        ))}
-                    </tr>
-                    ))}
-                </thead>
+          <table className="w-full text-left">
+            <thead className="bg-slate-50 border-b border-slate-200">
+              {table.getHeaderGroups().map(hg => (
+                <tr key={hg.id}>
+                  {hg.headers.map(header => (
+                    <th
+                      key={header.id}
+                      className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest max-w-20"
+                    >
+                      {flexRender(header.column.columnDef.header, header.getContext())}
+                    </th>
+                  ))}
+                </tr>
+              ))}
+            </thead>
             <tbody className="divide-y divide-slate-100">
-                {table.getRowModel().rows.map(row => {
+              {table.getRowModel().rows.map(row => {
                 const isGroup = row.getCanExpand();
                 return (
-                    <tr key={row.id} className={`${isGroup ? 'bg-white' : 'bg-slate-50/40'} transition-colors hover:bg-blue-50/30`}>
+                  <tr key={row.id} className={`${isGroup ? 'bg-white' : 'bg-slate-50/40'} transition-colors hover:bg-blue-50/30`}>
                     {row.getVisibleCells().map(cell => (
-                        <td key={cell.id} className="px-2 py-1 text-sm">
+                      <td key={cell.id} className="px-2 py-1 text-sm">
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </td>
+                      </td>
                     ))}
-                    </tr>
+                  </tr>
                 )
-                })}
+              })}
             </tbody>
-            </table>
+          </table>
         </div>
       </div>
     </div>

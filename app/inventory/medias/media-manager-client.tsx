@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import Image from "next/image";
-import ProductImage from "@/app/marketing/components/ProductImage";
+import ProductImage from "@/components/new-ui/ProductImage";
 import {
     Dialog,
     DialogContent,
