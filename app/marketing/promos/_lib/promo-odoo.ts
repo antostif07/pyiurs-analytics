@@ -1,4 +1,7 @@
-import { odooClient as odooJsonClient, type OdooDomain } from "@/lib/odoo/odoo-json2-client";
+import {
+    odooClient as odooJsonClient,
+    type OdooDomain,
+} from "@/lib/odoo/odoo-json2-client";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ActiveShopLocation {
@@ -21,7 +24,7 @@ export interface CatalogHsRow {
     segment: string;
     brand: string;
     imageUrl: string;
-    createDate: string | null; // Plus ancienne date de création du groupe hs_code
+    createDate: string | null;
     cost: number;
     currentPrice: number;
     totalStock: number;
@@ -43,37 +46,14 @@ export interface PromoExportProductRow {
     id_externe: string;
     id_externe_template: string;
     product_id: number;
-    name: string;
-    barcode: string;
-    hs_code: string;
-    color: string;
-    cost: number;
-    current_price: number;
-    promo_price: number;
-}
-
-export interface PromoExportProductRow {
-    id_externe: string;
-    id_externe_template: string;
-    product_id: number;
     barcode: string;
     name: string;
     hs_code: string;
     color: string;
     cost: number;
-    ancien_prix: number; // prix Odoo * 1.25
-    prix_promo: number;  // prix saisi dans la promo / 1.25
-    tags: string;        // tags existants + slug de la promo
-}
-
-export function slugifyPromoName(name: string): string {
-    return name
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "");
+    ancien_prix: number;
+    prix_promo: number;
+    tags: string;
 }
 
 interface OdooProductVariant {
@@ -88,8 +68,8 @@ interface OdooProductVariant {
     categ_id: [number, string] | false;
     product_tag_ids?: number[];
     x_studio_segment?: [number, string] | string | false;
-    x_studio_many2one_field_Arl5D: [number, string] | false;
-    x_studio_many2one_field_21bvh: [number, string] | false;
+    x_studio_many2one_field_Arl5D: [number, string] | false; // Couleur
+    x_studio_many2one_field_21bvh: [number, string] | false; // Marque
     create_date?: string | false;
 }
 
@@ -144,6 +124,10 @@ type CachedCatalogRow = CatalogHsRow & { searchBlob: string };
 const catalogCache = new Map<string, CacheEntry<CachedCatalogRow[]>>();
 const catalogInFlight = new Map<string, Promise<CachedCatalogRow[]>>();
 
+// ─────────────────────────────────────────────────────────────
+// Helpers formatage / dates / URLs / slug
+// ─────────────────────────────────────────────────────────────
+
 function parseOdooDateMs(val: string): number {
     const iso = val.includes("T") ? val : `${val.replace(" ", "T")}Z`;
     const t = Date.parse(iso);
@@ -171,6 +155,16 @@ function formatOdooFieldLabel(val: unknown): string {
     return String(val).trim();
 }
 
+export function slugifyPromoName(name: string): string {
+    return name
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+}
+
 /**
  * Construit l'URL FTP/HTTP de la photo :
  * FTP_REMOTE_DIR/hs_code_couleur.jpg en remplaçant espaces, /, , par _
@@ -188,9 +182,10 @@ export function buildPromoImageUrl(hsCode: string, color: string): string {
     return `http://${cleanBase}/${fileName}`;
 }
 
-/**
- * Emplacements actifs liés aux boutiques depuis Supabase (shop_locations + shops)
- */
+// ─────────────────────────────────────────────────────────────
+// Emplacements boutiques Supabase & options de filtres
+// ─────────────────────────────────────────────────────────────
+
 export async function getActiveShopLocations(): Promise<{
     locations: ActiveShopLocation[];
     shops: Array<{ id: string; name: string }>;
@@ -221,13 +216,13 @@ export async function getActiveShopLocations(): Promise<{
         });
     }
 
-    const shops = Array.from(shopsMap.entries()).map(([id, name]) => ({ id, name }));
+    const shops = Array.from(shopsMap.entries()).map(([id, name]) => ({
+        id,
+        name,
+    }));
     return { locations, shops };
 }
 
-/**
- * Options de filtres (appels séquentiels + cache 5 min)
- */
 export async function getCatalogFilterOptions(
     forceRefresh = false
 ): Promise<CatalogFilterOptions> {
@@ -317,6 +312,10 @@ export async function getCatalogFilterOptions(
     }
 }
 
+// ─────────────────────────────────────────────────────────────
+// Tableau 1 : Catalogue stock > 0 paginé par hs_code
+// ─────────────────────────────────────────────────────────────
+
 async function fetchFullStockedCatalog({
     shopId,
     categoryId,
@@ -364,7 +363,7 @@ async function fetchFullStockedCatalog({
         }
     }
 
-    // 1. Somme du stock par product_id (1 seul appel Odoo)
+    // 1. Somme du stock par product_id sur les emplacements actifs
     const quantGroups = await withRetry429(() =>
         odooJsonClient.readGroup<{
             product_id: [number, string] | false;
@@ -390,7 +389,7 @@ async function fetchFullStockedCatalog({
     const allVariantIds = Array.from(stockByProductId.keys());
     if (allVariantIds.length === 0) return [];
 
-    // 2. Récupérer les variantes SÉQUENTIELLEMENT (pas de burst 429)
+    // 2. Récupérer les variantes séquentiellement (anti-429)
     const CHUNK_SIZE = 1000;
     const variants: OdooProductVariant[] = [];
 
@@ -413,7 +412,7 @@ async function fetchFullStockedCatalog({
                     "x_studio_segment",
                     "x_studio_many2one_field_Arl5D",
                     "x_studio_many2one_field_21bvh",
-                    "create_date"
+                    "create_date",
                 ],
                 limit: CHUNK_SIZE,
             })
@@ -421,7 +420,7 @@ async function fetchFullStockedCatalog({
         variants.push(...batch);
     }
 
-    // 3. Regroupement par (hs_code + couleur)
+    // 3. Regroupement par (hs_code + couleur) et calcul min(create_date) par hs_code
     const grouped = new Map<
         string,
         {
@@ -448,6 +447,9 @@ async function fetchFullStockedCatalog({
         const qty = stockByProductId.get(v.id) ?? 0;
         totalByHsCode.set(hsCode, (totalByHsCode.get(hsCode) ?? 0) + qty);
 
+        const prevOldest = oldestDateByHsCode.get(hsCode) ?? null;
+        oldestDateByHsCode.set(hsCode, pickOldestDate(prevOldest, v.create_date));
+
         const color = (
             v.x_studio_many2one_field_Arl5D ? v.x_studio_many2one_field_Arl5D[1] : ""
         ).trim();
@@ -460,8 +462,6 @@ async function fetchFullStockedCatalog({
             : "";
         const price = Number(v.lst_price ?? v.list_price ?? 0);
         const cost = Number(v.standard_price ?? 0);
-        const prevOldest = oldestDateByHsCode.get(hsCode) ?? null;
-        oldestDateByHsCode.set(hsCode, pickOldestDate(prevOldest, v.create_date));
 
         if (!grouped.has(rowKey)) {
             grouped.set(rowKey, {
@@ -524,6 +524,7 @@ async function fetchFullStockedCatalog({
             segment: segmentStr,
             brand: brandStr,
             imageUrl: buildPromoImageUrl(g.hs_code, g.color),
+            createDate: oldestDateByHsCode.get(g.hs_code) ?? null,
             cost: Number(avgCost.toFixed(2)),
             currentPrice: Number(avgPrice.toFixed(2)),
             totalStock: Math.round(g.totalStock),
@@ -531,7 +532,6 @@ async function fetchFullStockedCatalog({
             variantCount: g.productIds.length,
             productIds: g.productIds,
             searchBlob,
-            createDate: oldestDateByHsCode.get(g.hs_code) ?? null,
         });
     });
 
@@ -544,9 +544,6 @@ async function fetchFullStockedCatalog({
     return rows;
 }
 
-/**
- * Tableau 1 : Catalogue paginé par hs_code (stock > 0 uniquement, avec cache TTL)
- */
 export async function getCatalogPageByHsCode({
     page = 1,
     pageSize = 15,
@@ -593,13 +590,11 @@ export async function getCatalogPageByHsCode({
         allRows = await inFlight;
     }
 
-    // Filtrage recherche en mémoire (0 appel Odoo)
     const q = search.trim().toLowerCase();
     const matchedRows = q
         ? allRows.filter((r) => r.searchBlob.includes(q))
         : allRows;
 
-    // Pagination par hs_code
     const distinctHsCodes: string[] = [];
     const seenHs = new Set<string>();
     for (const r of matchedRows) {
@@ -628,9 +623,10 @@ export async function getCatalogPageByHsCode({
     };
 }
 
-/**
- * Tableau 2 : Infos Odoo pour les hs_codes déjà dans la promo (appels séquentiels)
- */
+// ─────────────────────────────────────────────────────────────
+// Tableau 2 : Détails Odoo pour les hs_codes mis dans la promo
+// ─────────────────────────────────────────────────────────────
+
 export async function getOdooDetailsByHsCodes(
     hsCodes: string[]
 ): Promise<Map<string, CatalogHsRow[]>> {
@@ -671,7 +667,7 @@ export async function getOdooDetailsByHsCodes(
                     "x_studio_segment",
                     "x_studio_many2one_field_Arl5D",
                     "x_studio_many2one_field_21bvh",
-                    "create_date"
+                    "create_date",
                 ],
                 limit: 3000,
             })
@@ -704,7 +700,6 @@ export async function getOdooDetailsByHsCodes(
         number,
         { total: number; byShop: Record<string, number> }
     >();
-    const oldestDateByHsCode = new Map<string, string | null>();
     for (const q of allQuants) {
         const productId = q.product_id?.[0];
         const locId = q.location_id?.[0];
@@ -735,9 +730,14 @@ export async function getOdooDetailsByHsCodes(
         }
     >();
 
+    const oldestDateByHsCode = new Map<string, string | null>();
+
     for (const v of allVariants) {
         const hsCode = (v.hs_code || "").trim();
         if (!hsCode) continue;
+
+        const prevOldest = oldestDateByHsCode.get(hsCode) ?? null;
+        oldestDateByHsCode.set(hsCode, pickOldestDate(prevOldest, v.create_date));
 
         const color = (
             v.x_studio_many2one_field_Arl5D ? v.x_studio_many2one_field_Arl5D[1] : ""
@@ -752,8 +752,6 @@ export async function getOdooDetailsByHsCodes(
         const price = Number(v.lst_price ?? v.list_price ?? 0);
         const cost = Number(v.standard_price ?? 0);
         const varStock = stockByVariant.get(v.id);
-        const prevOldest = oldestDateByHsCode.get(hsCode) ?? null;
-        oldestDateByHsCode.set(hsCode, pickOldestDate(prevOldest, v.create_date));
 
         if (!grouped.has(rowKey)) {
             grouped.set(rowKey, {
@@ -803,13 +801,13 @@ export async function getOdooDetailsByHsCodes(
             segment: Array.from(g.segments).join(", ") || "",
             brand: Array.from(g.brands).join(", ") || "—",
             imageUrl: buildPromoImageUrl(g.hs_code, g.color),
+            createDate: oldestDateByHsCode.get(g.hs_code) ?? null,
             cost: Number(avgCost.toFixed(2)),
             currentPrice: Number(avgPrice.toFixed(2)),
             totalStock: Math.round(g.totalStock),
             stockByShop: g.stockByShop,
             variantCount: g.productIds.length,
             productIds: g.productIds,
-            createDate: oldestDateByHsCode.get(g.hs_code) ?? null,
         };
 
         const list = result.get(row.hs_code) ?? [];
@@ -820,9 +818,10 @@ export async function getOdooDetailsByHsCodes(
     return result;
 }
 
-/**
- * Export Excel : Tous les product.product liés aux hs_codes avec id_externe, prix ajustés et tags + slug
- */
+// ─────────────────────────────────────────────────────────────
+// Export Excel : id_externe, barcode, nom, coût, prix *1.25 /1.25, tags + slug
+// ─────────────────────────────────────────────────────────────
+
 export async function getExportProductsByHsCodes(
     items: Array<{ hs_code: string; promo_price: number }>,
     promoName: string
@@ -913,7 +912,6 @@ export async function getExportProductsByHsCodes(
         return map;
     };
 
-    // Appels séquentiels anti-429
     const productExtMap = await fetchExternalIds("product.product", productIds);
     const templateExtMap = await fetchExternalIds("product.template", templateIds);
 
