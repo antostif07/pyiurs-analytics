@@ -8,6 +8,7 @@ export type PromoStatus = "active" | "paused" | "expired";
 export type PromoItemInput = {
     hs_code: string;
     promo_price: number;
+    ceo_validated_price?: number | null;
 };
 
 export type ActionResult<T = void> =
@@ -88,7 +89,10 @@ export async function createPromoCampaignAction(input: {
             Math.max(1, Number.isFinite(rawDiscount) ? rawDiscount : 1)
         );
 
-        const initialStock = Math.max(0, Math.round(Number(input.initial_stock ?? 0) || 0));
+        const initialStock = Math.max(
+            0,
+            Math.round(Number(input.initial_stock ?? 0) || 0)
+        );
 
         const { data, error } = await supabase
             .from("active_promos")
@@ -119,6 +123,168 @@ export async function createPromoCampaignAction(input: {
         return {
             ok: false,
             error: err instanceof Error ? err.message : "Erreur serveur inattendue.",
+        };
+    }
+}
+
+export type SavePromotionInput =
+    | FormData
+    | {
+        id?: string;
+        promo_name?: string;
+        name?: string;
+        start_date?: string;
+        startDate?: string;
+        end_date?: string | null;
+        endDate?: string | null;
+        discount_percent?: number;
+        discountPercent?: number;
+        initial_stock?: number;
+        initialStock?: number;
+        status?: PromoStatus;
+    };
+
+/**
+ * Alias compatible objet ou FormData pour création / mise à jour
+ */
+export async function savePromotion(input: SavePromotionInput) {
+    try {
+        await assertMarketingAccess();
+        const supabase = await createClient();
+
+        const getStr = (keys: string[]) => {
+            if (input instanceof FormData) {
+                for (const k of keys) {
+                    const val = input.get(k);
+                    if (typeof val === "string" && val.trim()) return val.trim();
+                }
+                return "";
+            }
+            for (const k of keys) {
+                const val = (input as Record<string, unknown>)[k];
+                if (typeof val === "string" && val.trim()) return val.trim();
+            }
+            return "";
+        };
+
+        const getNum = (keys: string[], fallback: number) => {
+            if (input instanceof FormData) {
+                for (const k of keys) {
+                    const val = input.get(k);
+                    if (val !== null && val !== "") {
+                        const n = Number(val);
+                        if (Number.isFinite(n)) return n;
+                    }
+                }
+                return fallback;
+            }
+            for (const k of keys) {
+                const val = (input as Record<string, unknown>)[k];
+                if (val !== undefined && val !== null && val !== "") {
+                    const n = Number(val);
+                    if (Number.isFinite(n)) return n;
+                }
+            }
+            return fallback;
+        };
+
+        const id = getStr(["id"]) || undefined;
+        const promoName = getStr(["promo_name", "name"]);
+        if (!promoName) {
+            return {
+                ok: false as const,
+                success: false as const,
+                error: "Le nom de la promotion est obligatoire.",
+            };
+        }
+
+        const startDate =
+            getStr(["start_date", "startDate"]) ||
+            new Date().toISOString().slice(0, 10);
+        const rawEnd = getStr(["end_date", "endDate"]);
+        const endDate = rawEnd || null;
+
+        if (endDate && endDate < startDate) {
+            return {
+                ok: false as const,
+                success: false as const,
+                error: "La date de fin doit être postérieure à la date de début.",
+            };
+        }
+
+        const rawDiscount = Math.round(
+            getNum(["discount_percent", "discountPercent"], 1)
+        );
+        const discountPercent = Math.min(100, Math.max(1, rawDiscount));
+        const initialStock = Math.max(
+            0,
+            Math.round(getNum(["initial_stock", "initialStock"], 0))
+        );
+        const status = (getStr(["status"]) || "active") as PromoStatus;
+
+        if (id) {
+            const { error } = await supabase
+                .from("active_promos")
+                .update({
+                    promo_name: promoName,
+                    start_date: startDate,
+                    end_date: endDate,
+                    discount_percent: discountPercent,
+                    initial_stock: initialStock,
+                    status,
+                })
+                .eq("id", id);
+
+            if (error) {
+                return {
+                    ok: false as const,
+                    success: false as const,
+                    error: error.message,
+                };
+            }
+
+            revalidatePath(`/marketing/promos/${id}`);
+            revalidatePath("/marketing/promos");
+            revalidatePath("/marketing");
+            return { ok: true as const, success: true as const, id, data: { id } };
+        }
+
+        const { data, error } = await supabase
+            .from("active_promos")
+            .insert({
+                promo_name: promoName,
+                start_date: startDate,
+                end_date: endDate,
+                discount_percent: discountPercent,
+                initial_stock: initialStock,
+                status,
+                hs_codes: [],
+                product_ids: [],
+            })
+            .select("id")
+            .single();
+
+        if (error || !data) {
+            return {
+                ok: false as const,
+                success: false as const,
+                error: error?.message ?? "Impossible de créer la promotion.",
+            };
+        }
+
+        revalidatePath("/marketing/promos");
+        revalidatePath("/marketing");
+        return {
+            ok: true as const,
+            success: true as const,
+            id: data.id,
+            data: { id: data.id },
+        };
+    } catch (err) {
+        return {
+            ok: false as const,
+            success: false as const,
+            error: err instanceof Error ? err.message : "Erreur serveur.",
         };
     }
 }
@@ -183,14 +349,21 @@ export async function updatePromoMetaAction(input: {
 }
 
 /**
- * Ajoute un hs_code dans active_promo_items (Tableau 1 -> Tableau 2)
+ * Ajoute un hs_code dans active_promo_items (Tab 1 -> Tab 2)
  */
 export async function addPromoItemAction(input: {
     promo_id: string;
     hs_code: string;
     promo_price?: number;
     product_ids?: number[];
-}): Promise<ActionResult<{ id: string; hs_code: string; promo_price: number }>> {
+}): Promise<
+    ActionResult<{
+        id: string;
+        hs_code: string;
+        promo_price: number;
+        ceo_validated_price: number | null;
+    }>
+> {
     try {
         await assertMarketingAccess();
         const supabase = await createClient();
@@ -226,8 +399,9 @@ export async function addPromoItemAction(input: {
                 promo_id: input.promo_id,
                 hs_code: hsCode,
                 promo_price: promoPrice,
+                ceo_validated_price: null,
             })
-            .select("id, hs_code, promo_price")
+            .select("id, hs_code, promo_price, ceo_validated_price")
             .single();
 
         if (insertErr || !inserted) {
@@ -269,6 +443,11 @@ export async function addPromoItemAction(input: {
                 id: inserted.id,
                 hs_code: inserted.hs_code,
                 promo_price: Number(inserted.promo_price),
+                ceo_validated_price:
+                    inserted.ceo_validated_price !== null &&
+                        inserted.ceo_validated_price !== undefined
+                        ? Number(inserted.ceo_validated_price)
+                        : null,
             },
         };
     } catch (err) {
@@ -280,7 +459,7 @@ export async function addPromoItemAction(input: {
 }
 
 /**
- * Met à jour le prix promo d'un hs_code dans Tableau 2
+ * Met à jour le Prix Marketing (promo_price) d'un hs_code dans Tab 2
  */
 export async function updatePromoItemPriceAction(input: {
     item_id: string;
@@ -293,7 +472,7 @@ export async function updatePromoItemPriceAction(input: {
 
         const price = Number(input.promo_price);
         if (!Number.isFinite(price) || price < 0) {
-            return { ok: false, error: "Prix promo invalide." };
+            return { ok: false, error: "Prix marketing invalide." };
         }
 
         const { error } = await supabase
@@ -315,7 +494,47 @@ export async function updatePromoItemPriceAction(input: {
 }
 
 /**
- * Retire un hs_code de Tableau 2
+ * Met à jour le Prix Validé CEO (ceo_validated_price) d'un hs_code dans Tab 2
+ * null = utilise le Prix Marketing à l'export Excel
+ */
+export async function updatePromoItemCeoPriceAction(input: {
+    item_id: string;
+    promo_id: string;
+    ceo_validated_price: number | null;
+}): Promise<ActionResult> {
+    try {
+        await assertMarketingAccess();
+        const supabase = await createClient();
+
+        let cleanPrice: number | null = null;
+        if (input.ceo_validated_price !== null) {
+            const parsed = Number(input.ceo_validated_price);
+            if (!Number.isFinite(parsed) || parsed < 0) {
+                return { ok: false, error: "Prix CEO invalide." };
+            }
+            cleanPrice = parsed;
+        }
+
+        const { error } = await supabase
+            .from("active_promo_items")
+            .update({ ceo_validated_price: cleanPrice })
+            .eq("id", input.item_id)
+            .eq("promo_id", input.promo_id);
+
+        if (error) return { ok: false, error: error.message };
+
+        revalidatePath(`/marketing/promos/${input.promo_id}`);
+        return { ok: true };
+    } catch (err) {
+        return {
+            ok: false,
+            error: err instanceof Error ? err.message : "Erreur serveur.",
+        };
+    }
+}
+
+/**
+ * Retire un hs_code de Tab 2
  */
 export async function removePromoItemAction(input: {
     item_id: string;

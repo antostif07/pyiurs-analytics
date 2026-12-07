@@ -19,120 +19,124 @@ import { Button } from "@/components/ui/button";
 import {
     addPromoItemAction,
     removePromoItemAction,
+    updatePromoItemCeoPriceAction,
     updatePromoItemPriceAction,
     updatePromoStatusAction,
     type PromoStatus,
 } from "../actions";
-import type { CatalogHsRow, CatalogPageResult } from "../_lib/promo-odoo";
+import type { CatalogHsRow } from "../_lib/promo-odoo";
 import CatalogTabTable from "./_components/catalog-tab-table";
 import PromoItemsTabTable from "./_components/promo-items-tab-table";
 import {
+    buildPromoImageUrl,
     formatDateShort,
-    type PromoDetailInitial,
+    type PromoMeta,
+    type SavedPromoItem,
     type SelectedPromoItemView,
 } from "./_components/types";
-
-export type { PromoDetailInitial, SelectedPromoItemView };
+import { useMissingPromoItemsDetails, usePromoCatalog } from "./_lib/hooks/use-promo-queries";
 
 type ActiveTab = "catalog" | "selected";
 
 export default function PromoDetailClient({
-    initial,
+    promo,
+    initialSavedItems,
 }: {
-    initial: PromoDetailInitial;
+    promo: PromoMeta;
+    initialSavedItems: SavedPromoItem[];
 }) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
-    const { promo, filterOptions } = initial;
-
     const [activeTab, setActiveTab] = useState<ActiveTab>("catalog");
 
-    // État Catalogue (Tab 1)
-    const [catalog, setCatalog] = useState<CatalogPageResult>(
-        initial.initialCatalog
-    );
-    const [catalogLoading, setCatalogLoading] = useState(false);
-    const [searchInput, setSearchInput] = useState("");
-    const [appliedSearch, setAppliedSearch] = useState("");
-    const [shopId, setShopId] = useState("all");
-    const [categoryId, setCategoryId] = useState("all");
-    const [segment, setSegment] = useState("all");
-    const [brandId, setBrandId] = useState("all");
-    const [page, setPage] = useState(1);
+    const catalogQuery = usePromoCatalog();
+    const catalogRows = catalogQuery.data?.rows ?? [];
+    const filterOptions = catalogQuery.data?.filterOptions ?? {
+        shops: [],
+        categories: [],
+        segments: [],
+        brands: [],
+    };
 
-    // État Articles Promo (Tab 2)
-    const [selectedItems, setSelectedItems] = useState<SelectedPromoItemView[]>(
-        initial.selectedItems
-    );
+    const [savedItems, setSavedItems] =
+        useState<SavedPromoItem[]>(initialSavedItems);
+
     const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>(() => {
         const map: Record<string, string> = {};
-        for (const item of initial.selectedItems) {
+        for (const item of initialSavedItems) {
             map[item.id] = String(item.promo_price);
         }
         return map;
     });
+
+    const [ceoDrafts, setCeoDrafts] = useState<Record<string, string>>(() => {
+        const map: Record<string, string> = {};
+        for (const item of initialSavedItems) {
+            map[item.id] =
+                item.ceo_validated_price !== null
+                    ? String(item.ceo_validated_price)
+                    : "";
+        }
+        return map;
+    });
+
     const [addingHs, setAddingHs] = useState<string | null>(null);
     const [savingItemId, setSavingItemId] = useState<string | null>(null);
+    const [savingCeoItemId, setSavingCeoItemId] = useState<string | null>(null);
 
     useEffect(() => {
-        setSelectedItems(initial.selectedItems);
-        const map: Record<string, string> = {};
-        for (const item of initial.selectedItems) {
-            map[item.id] = String(item.promo_price);
+        setSavedItems(initialSavedItems);
+
+        const priceMap: Record<string, string> = {};
+        const ceoMap: Record<string, string> = {};
+        for (const item of initialSavedItems) {
+            priceMap[item.id] = String(item.promo_price);
+            ceoMap[item.id] =
+                item.ceo_validated_price !== null
+                    ? String(item.ceo_validated_price)
+                    : "";
         }
-        setPriceDrafts(map);
-    }, [initial.selectedItems]);
+        setPriceDrafts(priceMap);
+        setCeoDrafts(ceoMap);
+    }, [initialSavedItems]);
+
+    const savedHsCodes = useMemo(
+        () => savedItems.map((i) => i.hs_code),
+        [savedItems]
+    );
+
+    const { catalogByHs, missingDetails } = useMissingPromoItemsDetails(
+        savedHsCodes,
+        catalogQuery.data?.rows,
+        Boolean(catalogQuery.data)
+    );
+
+    const selectedItems = useMemo<SelectedPromoItemView[]>(() => {
+        return savedItems.map((item) => {
+            const matches: CatalogHsRow[] =
+                catalogByHs.get(item.hs_code) ?? missingDetails[item.hs_code] ?? [];
+            const first = matches[0];
+            return {
+                ...item,
+                imageUrl: first?.imageUrl ?? buildPromoImageUrl(item.hs_code, ""),
+                color: matches.map((m) => m.color).filter(Boolean).join(", "),
+                category: first?.category ?? "",
+                segment: first?.segment ?? "",
+                brand: first?.brand ?? "",
+                cost: first?.cost ?? 0,
+                currentPrice: first?.currentPrice ?? 0,
+                displayPrice: first?.displayPrice ?? 0,
+                totalStock: matches.reduce((s: number, m: CatalogHsRow) => s + m.totalStock, 0),
+                variantCount: matches.reduce((s: number, m: CatalogHsRow) => s + m.variantCount, 0),
+                createDate: first?.createDate ?? null,
+            };
+        });
+    }, [savedItems, catalogByHs, missingDetails]);
 
     const selectedHsSet = useMemo(
-        () => new Set(selectedItems.map((i) => i.hs_code)),
-        [selectedItems]
+        () => new Set(savedItems.map((i) => i.hs_code)),
+        [savedItems]
     );
-
-    const fetchCatalog = useCallback(
-        async (p: {
-            page: number;
-            search: string;
-            shopId: string;
-            categoryId: string;
-            segment: string;
-            brandId: string;
-            refresh?: boolean;
-        }) => {
-            setCatalogLoading(true);
-            try {
-                const params = new URLSearchParams({
-                    page: String(p.page),
-                    pageSize: "15",
-                    search: p.search,
-                    shopId: p.shopId,
-                    categoryId: p.categoryId,
-                    segment: p.segment,
-                    brandId: p.brandId,
-                });
-                if (p.refresh) params.set("refresh", "1");
-
-                const res = await fetch(
-                    `/api/marketing/promos/catalog?${params.toString()}`
-                );
-                if (!res.ok) throw new Error("Impossible de charger le catalogue Odoo");
-                setCatalog((await res.json()) as CatalogPageResult);
-            } catch (err) {
-                toast.error(
-                    err instanceof Error ? err.message : "Erreur chargement catalogue"
-                );
-            } finally {
-                setCatalogLoading(false);
-            }
-        },
-        []
-    );
-
-    const hasActiveFilters =
-        appliedSearch.trim() !== "" ||
-        shopId !== "all" ||
-        categoryId !== "all" ||
-        segment !== "all" ||
-        brandId !== "all";
 
     const handleAddToPromo = useCallback(
         async (row: CatalogHsRow) => {
@@ -140,7 +144,7 @@ export default function PromoDetailClient({
             const res = await addPromoItemAction({
                 promo_id: promo.id,
                 hs_code: row.hs_code,
-                promo_price: row.currentPrice,
+                promo_price: row.displayPrice,
                 product_ids: row.productIds,
             });
             setAddingHs(null);
@@ -150,25 +154,19 @@ export default function PromoDetailClient({
                 return;
             }
 
-            const newItem: SelectedPromoItemView = {
+            const added: SavedPromoItem = {
                 id: res.data.id,
                 promo_id: promo.id,
                 hs_code: row.hs_code,
                 promo_price: res.data.promo_price,
-                imageUrl: row.imageUrl,
-                color: row.color,
-                createDate: row.createDate,
-                cost: row.cost,
-                currentPrice: row.currentPrice,
-                totalStock: row.totalStock,
-                variantCount: row.variantCount,
+                ceo_validated_price: res.data.ceo_validated_price ?? null,
             };
-
-            setSelectedItems((prev) => [...prev, newItem]);
+            setSavedItems((prev) => [...prev, added]);
             setPriceDrafts((prev) => ({
                 ...prev,
-                [newItem.id]: String(newItem.promo_price),
+                [added.id]: String(added.promo_price),
             }));
+            setCeoDrafts((prev) => ({ ...prev, [added.id]: "" }));
             toast.success(`${row.hs_code} ajouté à la promotion`);
         },
         [promo.id]
@@ -179,7 +177,7 @@ export default function PromoDetailClient({
             const raw = priceDrafts[item.id] ?? String(item.promo_price);
             const newPrice = Number(raw);
             if (!Number.isFinite(newPrice) || newPrice < 0) {
-                toast.error("Veuillez saisir un prix valide.");
+                toast.error("Veuillez saisir un prix marketing valide.");
                 return;
             }
 
@@ -196,14 +194,59 @@ export default function PromoDetailClient({
                 return;
             }
 
-            setSelectedItems((prev) =>
+            setSavedItems((prev) =>
                 prev.map((it) =>
                     it.id === item.id ? { ...it, promo_price: newPrice } : it
                 )
             );
-            toast.success(`Prix promo mis à jour pour ${item.hs_code}`);
+            toast.success(`Prix marketing mis à jour pour ${item.hs_code}`);
         },
         [priceDrafts, promo.id]
+    );
+
+    const handleSaveCeoPrice = useCallback(
+        async (item: SelectedPromoItemView, forceNull = false) => {
+            const raw = forceNull ? "" : (ceoDrafts[item.id] ?? "").trim();
+
+            let nextCeoPrice: number | null = null;
+            if (raw !== "") {
+                const parsed = Number(raw);
+                if (!Number.isFinite(parsed) || parsed < 0) {
+                    toast.error("Veuillez saisir un prix CEO valide.");
+                    return;
+                }
+                nextCeoPrice = parsed;
+            }
+
+            setSavingCeoItemId(item.id);
+            const res = await updatePromoItemCeoPriceAction({
+                item_id: item.id,
+                promo_id: promo.id,
+                ceo_validated_price: nextCeoPrice,
+            });
+            setSavingCeoItemId(null);
+
+            if (!res.ok) {
+                toast.error(res.error);
+                return;
+            }
+
+            setSavedItems((prev) =>
+                prev.map((it) =>
+                    it.id === item.id ? { ...it, ceo_validated_price: nextCeoPrice } : it
+                )
+            );
+            setCeoDrafts((prev) => ({
+                ...prev,
+                [item.id]: nextCeoPrice !== null ? String(nextCeoPrice) : "",
+            }));
+            toast.success(
+                nextCeoPrice !== null
+                    ? `Prix CEO validé (${nextCeoPrice} $) pour ${item.hs_code}`
+                    : `Prix CEO effacé pour ${item.hs_code} (retour au prix marketing)`
+            );
+        },
+        [ceoDrafts, promo.id]
     );
 
     const handleRemoveItem = useCallback(
@@ -216,7 +259,7 @@ export default function PromoDetailClient({
                 toast.error(res.error);
                 return;
             }
-            setSelectedItems((prev) => prev.filter((it) => it.id !== item.id));
+            setSavedItems((prev) => prev.filter((it) => it.id !== item.id));
             toast.success(`${item.hs_code} retiré de la promo`);
         },
         [promo.id]
@@ -235,12 +278,13 @@ export default function PromoDetailClient({
         startTransition(() => router.refresh());
     };
 
-    const handleExportExcel = () => {
-        if (selectedItems.length === 0) {
+    const handleExportExcel = (onlyAvailable = false) => {
+        if (savedItems.length === 0) {
             toast.error("Ajoutez au moins un code HS avant d'exporter.");
             return;
         }
-        window.location.href = `/api/marketing/promos/${promo.id}/export`;
+        const qs = onlyAvailable ? "?onlyAvailable=1" : "";
+        window.location.href = `/api/marketing/promos/${promo.id}/export${qs}`;
     };
 
     const totalSelectedStock = selectedItems.reduce(
@@ -251,6 +295,9 @@ export default function PromoDetailClient({
         (s, i) => s + i.variantCount,
         0
     );
+    const ceoValidatedCount = savedItems.filter(
+        (i) => i.ceo_validated_price !== null
+    ).length;
 
     return (
         <div>
@@ -267,16 +314,9 @@ export default function PromoDetailClient({
                     tone: promo.status === "active" ? "emerald" : "amber",
                 }}
                 onRefresh={async () => {
-                    await fetchCatalog({
-                        page,
-                        search: appliedSearch,
-                        shopId,
-                        categoryId,
-                        segment,
-                        brandId,
-                        refresh: true,
-                    });
+                    await catalogQuery.forceRefresh();
                     startTransition(() => router.refresh());
+                    toast.success("Catalogue Odoo actualisé");
                 }}
                 extraActions={
                     <div className="flex items-center gap-2">
@@ -309,22 +349,31 @@ export default function PromoDetailClient({
                         )}
                         <Button
                             size="sm"
-                            onClick={handleExportExcel}
-                            className="h-7 px-2.5 text-[11px] gap-1.5 bg-emerald-600 hover:bg-emerald-700"
+                            variant="outline"
+                            onClick={() => handleExportExcel(false)}
+                            className="h-7 px-2.5 text-[11px] gap-1.5"
+                            title="Exporter tous les produits des HS Codes de la promo"
                         >
-                            <Download className="w-3.5 h-3.5" /> Export Excel Odoo
+                            <Download className="w-3.5 h-3.5" /> Export Tous
+                        </Button>
+                        <Button
+                            size="sm"
+                            onClick={() => handleExportExcel(true)}
+                            className="h-7 px-2.5 text-[11px] gap-1.5 bg-emerald-600 hover:bg-emerald-700"
+                            title="Exporter uniquement les variantes avec stock > 0"
+                        >
+                            <Download className="w-3.5 h-3.5" /> Export Disponibles
                         </Button>
                     </div>
                 }
             />
 
             <div className="p-4 sm:p-5 space-y-4">
-                {/* KPIs */}
                 <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
                     <CeoKpiCard
                         label="HS Codes dans la Promo"
-                        value={String(selectedItems.length)}
-                        subtitle={`${totalSelectedVariants} variante(s) Odoo au total`}
+                        value={String(savedItems.length)}
+                        subtitle={`${totalSelectedVariants} var. • ${ceoValidatedCount} validé(s) CEO`}
                         icon={<Tag className="w-3.5 h-3.5" />}
                         iconColor="text-indigo-600 dark:text-indigo-400"
                         iconBg="bg-indigo-50 dark:bg-indigo-950/50"
@@ -339,28 +388,28 @@ export default function PromoDetailClient({
                     />
                     <CeoKpiCard
                         label="Export Odoo"
-                        value={selectedItems.length > 0 ? "Prêt" : "Vide"}
-                        subtitle="ID Externe + Étiquette + Nom"
+                        value={savedItems.length > 0 ? "Prêt" : "Vide"}
+                        subtitle="Priorité : Prix CEO sinon Prix Marketing"
                         icon={<Download className="w-3.5 h-3.5" />}
                         iconColor="text-emerald-600 dark:text-emerald-400"
                         iconBg="bg-emerald-50 dark:bg-emerald-950/50"
                     />
                 </div>
 
-                {/* Navigation par Tabs */}
+                {/* Tabs */}
                 <div className="flex items-center gap-1 border-b border-border/60">
                     <button
                         type="button"
                         onClick={() => setActiveTab("catalog")}
                         className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors ${activeTab === "catalog"
-                                ? "border-indigo-600 text-foreground"
-                                : "border-transparent text-muted-foreground hover:text-foreground"
+                            ? "border-indigo-600 text-foreground"
+                            : "border-transparent text-muted-foreground hover:text-foreground"
                             }`}
                     >
                         <Layers className="w-3.5 h-3.5" />
                         Catalogue Odoo
                         <span className="ml-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-mono">
-                            {catalog.totalHsCodes}
+                            {catalogQuery.isLoading ? "..." : catalogRows.length}
                         </span>
                     </button>
 
@@ -368,139 +417,47 @@ export default function PromoDetailClient({
                         type="button"
                         onClick={() => setActiveTab("selected")}
                         className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors ${activeTab === "selected"
-                                ? "border-indigo-600 text-foreground"
-                                : "border-transparent text-muted-foreground hover:text-foreground"
+                            ? "border-indigo-600 text-foreground"
+                            : "border-transparent text-muted-foreground hover:text-foreground"
                             }`}
                     >
                         <ListChecks className="w-3.5 h-3.5" />
                         Articles dans la Promo
                         <span
-                            className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-mono ${selectedItems.length > 0
-                                    ? "bg-indigo-600 text-white"
-                                    : "bg-muted text-muted-foreground"
+                            className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-mono ${savedItems.length > 0
+                                ? "bg-indigo-600 text-white"
+                                : "bg-muted text-muted-foreground"
                                 }`}
                         >
-                            {selectedItems.length}
+                            {savedItems.length}
                         </span>
                     </button>
                 </div>
 
-                {/* Contenu de l'onglet actif */}
                 {activeTab === "catalog" ? (
                     <CatalogTabTable
-                        catalog={catalog}
+                        rows={catalogRows}
                         filterOptions={filterOptions}
-                        loading={catalogLoading}
-                        page={page}
-                        searchInput={searchInput}
-                        shopId={shopId}
-                        categoryId={categoryId}
-                        segment={segment}
-                        brandId={brandId}
-                        hasActiveFilters={hasActiveFilters}
+                        loading={catalogQuery.isLoading}
                         selectedHsSet={selectedHsSet}
                         addingHs={addingHs}
-                        onSearchInputChange={setSearchInput}
-                        onSearchSubmit={(e) => {
-                            e.preventDefault();
-                            setPage(1);
-                            setAppliedSearch(searchInput);
-                            fetchCatalog({
-                                page: 1,
-                                search: searchInput,
-                                shopId,
-                                categoryId,
-                                segment,
-                                brandId,
-                            });
-                        }}
-                        onShopChange={(val) => {
-                            setShopId(val);
-                            setPage(1);
-                            fetchCatalog({
-                                page: 1,
-                                search: appliedSearch,
-                                shopId: val,
-                                categoryId,
-                                segment,
-                                brandId,
-                            });
-                        }}
-                        onCategoryChange={(val) => {
-                            setCategoryId(val);
-                            setPage(1);
-                            fetchCatalog({
-                                page: 1,
-                                search: appliedSearch,
-                                shopId,
-                                categoryId: val,
-                                segment,
-                                brandId,
-                            });
-                        }}
-                        onSegmentChange={(val) => {
-                            setSegment(val);
-                            setPage(1);
-                            fetchCatalog({
-                                page: 1,
-                                search: appliedSearch,
-                                shopId,
-                                categoryId,
-                                segment: val,
-                                brandId,
-                            });
-                        }}
-                        onBrandChange={(val) => {
-                            setBrandId(val);
-                            setPage(1);
-                            fetchCatalog({
-                                page: 1,
-                                search: appliedSearch,
-                                shopId,
-                                categoryId,
-                                segment,
-                                brandId: val,
-                            });
-                        }}
-                        onResetFilters={() => {
-                            setSearchInput("");
-                            setAppliedSearch("");
-                            setShopId("all");
-                            setCategoryId("all");
-                            setSegment("all");
-                            setBrandId("all");
-                            setPage(1);
-                            fetchCatalog({
-                                page: 1,
-                                search: "",
-                                shopId: "all",
-                                categoryId: "all",
-                                segment: "all",
-                                brandId: "all",
-                            });
-                        }}
-                        onPageChange={(nextPage) => {
-                            setPage(nextPage);
-                            fetchCatalog({
-                                page: nextPage,
-                                search: appliedSearch,
-                                shopId,
-                                categoryId,
-                                segment,
-                                brandId,
-                            });
-                        }}
                         onAddToPromo={handleAddToPromo}
                     />
                 ) : (
                     <PromoItemsTabTable
                         items={selectedItems}
                         priceDrafts={priceDrafts}
+                        ceoDrafts={ceoDrafts}
                         savingItemId={savingItemId}
+                        savingCeoItemId={savingCeoItemId}
                         onDraftChange={(id, val) =>
                             setPriceDrafts((prev) => ({ ...prev, [id]: val }))
                         }
+                        onCeoDraftChange={(id, val) =>
+                            setCeoDrafts((prev) => ({ ...prev, [id]: val }))
+                        }
                         onSavePrice={handleSavePrice}
+                        onSaveCeoPrice={handleSaveCeoPrice}
                         onRemoveItem={handleRemoveItem}
                     />
                 )}

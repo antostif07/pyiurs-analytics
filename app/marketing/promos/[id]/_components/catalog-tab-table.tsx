@@ -4,11 +4,13 @@ import { useMemo, useState } from "react";
 import {
     flexRender,
     getCoreRowModel,
+    getPaginationRowModel,
     getSortedRowModel,
-    type TableMeta,
     useReactTable,
     type ColumnDef,
+    type PaginationState,
     type SortingState,
+    type TableMeta,
 } from "@tanstack/react-table";
 import {
     Check,
@@ -32,13 +34,13 @@ import {
 import type {
     CatalogFilterOptions,
     CatalogHsRow,
-    CatalogPageResult,
 } from "../../_lib/promo-odoo";
 import {
     SortableHeader,
     formatOdooDate,
     formatUsd,
     parseOdooDateMs,
+    toDateInputValue,
 } from "./types";
 
 interface CatalogTableMeta {
@@ -48,53 +50,156 @@ interface CatalogTableMeta {
 }
 
 interface CatalogTabTableProps {
-    catalog: CatalogPageResult;
+    rows: CatalogHsRow[];
     filterOptions: CatalogFilterOptions;
     loading: boolean;
-    page: number;
-    searchInput: string;
-    shopId: string;
-    categoryId: string;
-    segment: string;
-    hasActiveFilters: boolean;
     selectedHsSet: Set<string>;
     addingHs: string | null;
-    onSearchInputChange: (val: string) => void;
-    onSearchSubmit: (e: React.FormEvent) => void;
-    onShopChange: (val: string) => void;
-    onCategoryChange: (val: string) => void;
-    onSegmentChange: (val: string) => void;
-    onResetFilters: () => void;
-    onPageChange: (nextPage: number) => void;
     onAddToPromo: (row: CatalogHsRow) => void;
-    brandId: string;
-    onBrandChange: (val: string) => void
 }
 
 export default function CatalogTabTable({
-    catalog,
+    rows,
     filterOptions,
     loading,
-    page,
-    searchInput,
-    shopId,
-    categoryId,
-    segment,
-    hasActiveFilters,
     selectedHsSet,
     addingHs,
-    onSearchInputChange,
-    onSearchSubmit,
-    onShopChange,
-    onCategoryChange,
-    onSegmentChange,
-    onResetFilters,
-    onPageChange,
     onAddToPromo,
-    brandId,
-    onBrandChange
 }: CatalogTabTableProps) {
     const [sorting, setSorting] = useState<SortingState>([]);
+    const [pagination, setPagination] = useState<PaginationState>({
+        pageIndex: 0,
+        pageSize: 15,
+    });
+
+    // Filtres sur toutes les colonnes
+    const [search, setSearch] = useState("");
+    const [shopFilter, setShopFilter] = useState("all");
+    const [segmentFilter, setSegmentFilter] = useState("all");
+    const [categoryFilter, setCategoryFilter] = useState("all");
+    const [brandFilter, setBrandFilter] = useState("all");
+    const [promoStatusFilter, setPromoStatusFilter] = useState<
+        "all" | "added" | "not_added"
+    >("all");
+    const [dateFrom, setDateFrom] = useState("");
+    const [dateTo, setDateTo] = useState("");
+    const [costMin, setCostMin] = useState("");
+    const [costMax, setCostMax] = useState("");
+    const [priceMin, setPriceMin] = useState("");
+    const [priceMax, setPriceMax] = useState("");
+    const [stockMin, setStockMin] = useState("");
+    const [stockMax, setStockMax] = useState("");
+
+    const filteredRows = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        const minC = costMin !== "" ? Number(costMin) : null;
+        const maxC = costMax !== "" ? Number(costMax) : null;
+        const minP = priceMin !== "" ? Number(priceMin) : null;
+        const maxP = priceMax !== "" ? Number(priceMax) : null;
+        const minS = stockMin !== "" ? Number(stockMin) : null;
+        const maxS = stockMax !== "" ? Number(stockMax) : null;
+
+        const list: CatalogHsRow[] = [];
+
+        for (const r of rows) {
+            const effectiveStock =
+                shopFilter === "all" ? r.totalStock : (r.stockByShop[shopFilter] ?? 0);
+
+            if (effectiveStock <= 0) continue;
+
+            if (segmentFilter !== "all") {
+                const segs = r.segment.split(",").map((s) => s.trim());
+                if (!segs.includes(segmentFilter)) continue;
+            }
+            if (categoryFilter !== "all" && r.category !== categoryFilter) continue;
+            if (brandFilter !== "all") {
+                const brs = r.brand.split(",").map((b) => b.trim());
+                if (!brs.includes(brandFilter)) continue;
+            }
+
+            if (promoStatusFilter === "added" && !selectedHsSet.has(r.hs_code))
+                continue;
+            if (promoStatusFilter === "not_added" && selectedHsSet.has(r.hs_code))
+                continue;
+
+            if (dateFrom || dateTo) {
+                const dStr = toDateInputValue(r.createDate);
+                if (!dStr) continue;
+                if (dateFrom && dStr < dateFrom) continue;
+                if (dateTo && dStr > dateTo) continue;
+            }
+
+            if (minC !== null && r.cost < minC) continue;
+            if (maxC !== null && r.cost > maxC) continue;
+            if (minP !== null && r.displayPrice < minP) continue;
+            if (maxP !== null && r.displayPrice > maxP) continue;
+            if (minS !== null && effectiveStock < minS) continue;
+            if (maxS !== null && effectiveStock > maxS) continue;
+
+            if (q) {
+                const haystack =
+                    `${r.hs_code} ${r.color} ${r.category} ${r.segment} ${r.brand} ${r.productNames}`.toLowerCase();
+                if (!haystack.includes(q)) continue;
+            }
+
+            list.push(
+                shopFilter === "all" ? r : { ...r, totalStock: effectiveStock }
+            );
+        }
+
+        return list;
+    }, [
+        rows,
+        search,
+        shopFilter,
+        segmentFilter,
+        categoryFilter,
+        brandFilter,
+        promoStatusFilter,
+        dateFrom,
+        dateTo,
+        costMin,
+        costMax,
+        priceMin,
+        priceMax,
+        stockMin,
+        stockMax,
+        selectedHsSet,
+    ]);
+
+    const hasActiveFilters =
+        search !== "" ||
+        shopFilter !== "all" ||
+        segmentFilter !== "all" ||
+        categoryFilter !== "all" ||
+        brandFilter !== "all" ||
+        promoStatusFilter !== "all" ||
+        dateFrom !== "" ||
+        dateTo !== "" ||
+        costMin !== "" ||
+        costMax !== "" ||
+        priceMin !== "" ||
+        priceMax !== "" ||
+        stockMin !== "" ||
+        stockMax !== "";
+
+    const resetFilters = () => {
+        setSearch("");
+        setShopFilter("all");
+        setSegmentFilter("all");
+        setCategoryFilter("all");
+        setBrandFilter("all");
+        setPromoStatusFilter("all");
+        setDateFrom("");
+        setDateTo("");
+        setCostMin("");
+        setCostMax("");
+        setPriceMin("");
+        setPriceMax("");
+        setStockMin("");
+        setStockMax("");
+        setPagination((p) => ({ ...p, pageIndex: 0 }));
+    };
 
     const columns = useMemo<ColumnDef<CatalogHsRow>[]>(
         () => [
@@ -176,13 +281,13 @@ export default function CatalogTabTable({
                 ),
             },
             {
-                accessorKey: "currentPrice",
+                accessorKey: "displayPrice",
                 header: ({ column }) => (
                     <SortableHeader column={column} title="Prix Actuel" align="right" />
                 ),
                 cell: ({ row }) => (
                     <div className="text-right font-mono font-semibold text-foreground">
-                        {formatUsd(row.original.currentPrice * 1.25)}
+                        {formatUsd(row.original.displayPrice)}
                     </div>
                 ),
             },
@@ -191,21 +296,13 @@ export default function CatalogTabTable({
                 header: ({ column }) => (
                     <SortableHeader column={column} title="Stock Total" align="right" />
                 ),
-                cell: ({ row }) => {
-                    const total = row.original.totalStock;
-                    return (
-                        <div className="text-right">
-                            <span
-                                className={`inline-block px-2 py-0.5 rounded-full font-mono font-bold text-[10px] ${total <= 0
-                                    ? "bg-rose-500/15 text-rose-600"
-                                    : "bg-emerald-500/15 text-emerald-600"
-                                    }`}
-                            >
-                                {total}
-                            </span>
-                        </div>
-                    );
-                },
+                cell: ({ row }) => (
+                    <div className="text-right">
+                        <span className="inline-block px-2 py-0.5 rounded-full font-mono font-bold text-[10px] bg-emerald-500/15 text-emerald-600">
+                            {row.original.totalStock}
+                        </span>
+                    </div>
+                ),
             },
             {
                 id: "actions",
@@ -250,130 +347,264 @@ export default function CatalogTabTable({
     };
 
     const table = useReactTable({
-        data: catalog.rows,
+        data: filteredRows,
         columns,
-        state: { sorting },
-        onSortingChange: setSorting,
+        state: { sorting, pagination },
+        onSortingChange: (updater) => {
+            setSorting(updater);
+            setPagination((p) => ({ ...p, pageIndex: 0 }));
+        },
+        onPaginationChange: setPagination,
         getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(),
+        getPaginationRowModel: getPaginationRowModel(),
         meta: tableMeta as unknown as TableMeta<CatalogHsRow>,
-
     });
+
+    const pageCount = Math.max(1, table.getPageCount());
 
     return (
         <div className="space-y-3">
-            {/* Barre de filtres & pagination */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <form
-                    onSubmit={onSearchSubmit}
-                    className="flex items-center gap-1.5 w-full sm:w-auto"
-                >
-                    <div className="relative flex-1 sm:w-64">
+            <div className="rounded-lg border border-border/60 bg-card p-3 space-y-2.5 shadow-2xs">
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 min-w-[200px]">
                         <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
                         <input
                             type="text"
-                            value={searchInput}
-                            onChange={(e) => onSearchInputChange(e.target.value)}
-                            placeholder="Rechercher HS Code ou nom..."
-                            className="h-7 w-full rounded-md border border-border bg-card pl-8 pr-3 text-[11px] focus:outline-none focus:ring-1 focus:ring-ring"
+                            value={search}
+                            onChange={(e) => {
+                                setSearch(e.target.value);
+                                setPagination((p) => ({ ...p, pageIndex: 0 }));
+                            }}
+                            placeholder="HS Code, nom produit, couleur..."
+                            className="h-7 w-full rounded-md border border-border bg-background pl-8 pr-3 text-[11px] focus:outline-none focus:ring-1 focus:ring-ring"
                         />
                     </div>
-                    <Button
-                        type="submit"
-                        size="sm"
-                        variant="secondary"
-                        className="h-7 px-2.5 text-[11px]"
-                    >
-                        Chercher
-                    </Button>
-                </form>
 
-                <div className="flex flex-wrap items-center gap-2">
                     <select
-                        value={segment}
-                        onChange={(e) => onSegmentChange(e.target.value)}
-                        className="h-7 rounded-md border border-border bg-card px-2 text-[11px] focus:outline-none focus:ring-1 focus:ring-ring"
+                        value={segmentFilter}
+                        onChange={(e) => {
+                            setSegmentFilter(e.target.value);
+                            setPagination((p) => ({ ...p, pageIndex: 0 }));
+                        }}
+                        className="h-7 rounded-md border border-border bg-background px-2 text-[11px]"
                     >
-                        <option value="all">Tous les segments</option>
-                        {filterOptions.segments.map((seg) => (
-                            <option key={seg.value} value={seg.value}>
-                                {seg.label}
+                        <option value="all">Tous segments</option>
+                        {filterOptions.segments.map((s) => (
+                            <option key={s} value={s}>
+                                {s}
                             </option>
                         ))}
                     </select>
 
                     <select
-                        value={categoryId}
-                        onChange={(e) => onCategoryChange(e.target.value)}
-                        className="h-7 max-w-[210px] rounded-md border border-border bg-card px-2 text-[11px] focus:outline-none focus:ring-1 focus:ring-ring"
+                        value={categoryFilter}
+                        onChange={(e) => {
+                            setCategoryFilter(e.target.value);
+                            setPagination((p) => ({ ...p, pageIndex: 0 }));
+                        }}
+                        className="h-7 max-w-[180px] rounded-md border border-border bg-background px-2 text-[11px]"
                     >
-                        <option value="all">Toutes les catégories</option>
-                        {filterOptions.categories.map((cat) => (
-                            <option key={cat.id} value={String(cat.id)}>
-                                {cat.label}
+                        <option value="all">Toutes catégories</option>
+                        {filterOptions.categories.map((c) => (
+                            <option key={c} value={c}>
+                                {c}
                             </option>
                         ))}
                     </select>
 
                     <select
-                        value={shopId}
-                        onChange={(e) => onShopChange(e.target.value)}
-                        className="h-7 rounded-md border border-border bg-card px-2 text-[11px] focus:outline-none focus:ring-1 focus:ring-ring"
+                        value={brandFilter}
+                        onChange={(e) => {
+                            setBrandFilter(e.target.value);
+                            setPagination((p) => ({ ...p, pageIndex: 0 }));
+                        }}
+                        className="h-7 max-w-[160px] rounded-md border border-border bg-background px-2 text-[11px]"
                     >
-                        <option value="all">Toutes les boutiques</option>
+                        <option value="all">Toutes marques</option>
+                        {filterOptions.brands.map((b) => (
+                            <option key={b} value={b}>
+                                {b}
+                            </option>
+                        ))}
+                    </select>
+
+                    <select
+                        value={shopFilter}
+                        onChange={(e) => {
+                            setShopFilter(e.target.value);
+                            setPagination((p) => ({ ...p, pageIndex: 0 }));
+                        }}
+                        className="h-7 rounded-md border border-border bg-background px-2 text-[11px]"
+                    >
+                        <option value="all">Toutes boutiques</option>
                         {filterOptions.shops.map((s) => (
-                            <option key={s.id} value={s.id}>
+                            <option key={s.id} value={s.name}>
                                 {s.name}
                             </option>
                         ))}
                     </select>
 
                     <select
-                        value={brandId}
-                        onChange={(e) => onBrandChange(e.target.value)}
-                        className="h-7 max-w-[180px] rounded-md border border-border bg-card px-2 text-[11px] focus:outline-none focus:ring-1 focus:ring-ring"
+                        value={promoStatusFilter}
+                        onChange={(e) => {
+                            setPromoStatusFilter(
+                                e.target.value as "all" | "added" | "not_added"
+                            );
+                            setPagination((p) => ({ ...p, pageIndex: 0 }));
+                        }}
+                        className="h-7 rounded-md border border-border bg-background px-2 text-[11px]"
                     >
-                        <option value="all">Toutes les marques</option>
-                        {filterOptions.brands.map((b) => (
-                            <option key={b.id} value={String(b.id)}>
-                                {b.label}
-                            </option>
-                        ))}
+                        <option value="all">Statut : Tous</option>
+                        <option value="not_added">Non ajoutés</option>
+                        <option value="added">Déjà ajoutés</option>
                     </select>
+                </div>
 
-                    {hasActiveFilters && (
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={onResetFilters}
-                            className="h-7 px-2 text-[11px] gap-1 text-muted-foreground"
-                            title="Réinitialiser les filtres"
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/40 text-[10px]">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex items-center gap-1">
+                            <span className="text-muted-foreground font-medium">Créé :</span>
+                            <input
+                                type="date"
+                                value={dateFrom}
+                                onChange={(e) => {
+                                    setDateFrom(e.target.value);
+                                    setPagination((p) => ({ ...p, pageIndex: 0 }));
+                                }}
+                                className="h-6 rounded border border-border bg-background px-1.5 text-[10px] font-mono"
+                            />
+                            <span>→</span>
+                            <input
+                                type="date"
+                                value={dateTo}
+                                onChange={(e) => {
+                                    setDateTo(e.target.value);
+                                    setPagination((p) => ({ ...p, pageIndex: 0 }));
+                                }}
+                                className="h-6 rounded border border-border bg-background px-1.5 text-[10px] font-mono"
+                            />
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                            <span className="text-muted-foreground font-medium">Coût $ :</span>
+                            <input
+                                type="number"
+                                placeholder="Min"
+                                value={costMin}
+                                onChange={(e) => {
+                                    setCostMin(e.target.value);
+                                    setPagination((p) => ({ ...p, pageIndex: 0 }));
+                                }}
+                                className="h-6 w-14 rounded border border-border bg-background px-1.5 text-[10px] font-mono"
+                            />
+                            <input
+                                type="number"
+                                placeholder="Max"
+                                value={costMax}
+                                onChange={(e) => {
+                                    setCostMax(e.target.value);
+                                    setPagination((p) => ({ ...p, pageIndex: 0 }));
+                                }}
+                                className="h-6 w-14 rounded border border-border bg-background px-1.5 text-[10px] font-mono"
+                            />
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                            <span className="text-muted-foreground font-medium">Prix $ :</span>
+                            <input
+                                type="number"
+                                placeholder="Min"
+                                value={priceMin}
+                                onChange={(e) => {
+                                    setPriceMin(e.target.value);
+                                    setPagination((p) => ({ ...p, pageIndex: 0 }));
+                                }}
+                                className="h-6 w-14 rounded border border-border bg-background px-1.5 text-[10px] font-mono"
+                            />
+                            <input
+                                type="number"
+                                placeholder="Max"
+                                value={priceMax}
+                                onChange={(e) => {
+                                    setPriceMax(e.target.value);
+                                    setPagination((p) => ({ ...p, pageIndex: 0 }));
+                                }}
+                                className="h-6 w-14 rounded border border-border bg-background px-1.5 text-[10px] font-mono"
+                            />
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                            <span className="text-muted-foreground font-medium">Stock :</span>
+                            <input
+                                type="number"
+                                placeholder="Min"
+                                value={stockMin}
+                                onChange={(e) => {
+                                    setStockMin(e.target.value);
+                                    setPagination((p) => ({ ...p, pageIndex: 0 }));
+                                }}
+                                className="h-6 w-14 rounded border border-border bg-background px-1.5 text-[10px] font-mono"
+                            />
+                            <input
+                                type="number"
+                                placeholder="Max"
+                                value={stockMax}
+                                onChange={(e) => {
+                                    setStockMax(e.target.value);
+                                    setPagination((p) => ({ ...p, pageIndex: 0 }));
+                                }}
+                                className="h-6 w-14 rounded border border-border bg-background px-1.5 text-[10px] font-mono"
+                            />
+                        </div>
+
+                        {hasActiveFilters && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={resetFilters}
+                                className="h-6 px-2 text-[10px] gap-1 text-rose-600"
+                            >
+                                <RotateCcw className="w-3 h-3" /> Reset
+                            </Button>
+                        )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 ml-auto">
+                        <select
+                            value={pagination.pageSize}
+                            onChange={(e) =>
+                                setPagination({ pageIndex: 0, pageSize: Number(e.target.value) })
+                            }
+                            className="h-6 rounded border border-border bg-background px-1.5 text-[10px] font-mono"
                         >
-                            <RotateCcw className="w-3 h-3" /> Reset
-                        </Button>
-                    )}
+                            {[15, 30, 50, 100].map((sz) => (
+                                <option key={sz} value={sz}>
+                                    {sz} / page
+                                </option>
+                            ))}
+                        </select>
 
-                    <div className="flex items-center gap-1 ml-auto">
                         <Button
                             size="sm"
                             variant="outline"
-                            disabled={page <= 1 || loading}
-                            onClick={() => onPageChange(page - 1)}
-                            className="h-7 w-7 p-0"
+                            disabled={!table.getCanPreviousPage()}
+                            onClick={() => table.previousPage()}
+                            className="h-6 w-6 p-0"
                         >
                             <ChevronLeft className="w-3.5 h-3.5" />
                         </Button>
-                        <span className="text-[11px] font-mono px-1.5">
-                            Page {page} / {Math.max(1, catalog.totalPages)} (
-                            {catalog.totalHsCodes} HS)
+                        <span className="font-mono px-1">
+                            Page {pagination.pageIndex + 1} / {pageCount} (
+                            {filteredRows.length} réf.)
                         </span>
                         <Button
                             size="sm"
                             variant="outline"
-                            disabled={!catalog.hasNext || loading}
-                            onClick={() => onPageChange(page + 1)}
-                            className="h-7 w-7 p-0"
+                            disabled={!table.getCanNextPage()}
+                            onClick={() => table.nextPage()}
+                            className="h-6 w-6 p-0"
                         >
                             <ChevronRight className="w-3.5 h-3.5" />
                         </Button>
@@ -381,7 +612,6 @@ export default function CatalogTabTable({
                 </div>
             </div>
 
-            {/* Table */}
             <div className="rounded-lg border border-border/60 bg-card overflow-hidden shadow-2xs">
                 <Table className="text-[11px]">
                     <TableHeader className="bg-slate-900 text-white">
@@ -405,9 +635,10 @@ export default function CatalogTabTable({
                             <TableRow>
                                 <TableCell
                                     colSpan={columns.length}
-                                    className="py-8 text-center text-muted-foreground"
+                                    className="py-10 text-center text-muted-foreground"
                                 >
-                                    Chargement du catalogue Odoo...
+                                    Chargement du catalogue Odoo en cours (mis en cache
+                                    automatiquement)...
                                 </TableCell>
                             </TableRow>
                         ) : table.getRowModel().rows.length === 0 ? (
