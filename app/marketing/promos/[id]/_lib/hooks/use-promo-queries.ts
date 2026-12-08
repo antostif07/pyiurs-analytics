@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CatalogHsRow, FullCatalogResponse } from "../../../_lib/promo-odoo";
+import { CatalogHsRow, FullCatalogResponse } from "../../../_lib/types";
 
 export const PROMO_CATALOG_QUERY_KEY = ["marketing", "promo-catalog"] as const;
 

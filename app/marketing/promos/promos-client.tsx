@@ -16,6 +16,7 @@ import {
     Tag,
     Trash2,
     Loader2,
+    BarChart3,
 } from "lucide-react";
 import ReportPageHeader from "@/components/new-ui/layout/report-page-header";
 import { ReportSection } from "@/components/new-ui/layout/report-section";
@@ -498,6 +499,15 @@ export default function PromosClient({
                                                                     <ExternalLink className="w-3 h-3" /> Ouvrir
                                                                 </>
                                                             )}
+                                                        </Button>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={() => router.push(`/marketing/promos/${p.id}/results`)}
+                                                            title="Voir les résultats de vente"
+                                                            className="h-6 px-2 text-[11px] gap-1 text-indigo-600"
+                                                        >
+                                                            <BarChart3 className="w-3 h-3" /> Résultats
                                                         </Button>
                                                         <Button
                                                             variant="ghost"

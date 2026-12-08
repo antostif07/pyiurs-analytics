@@ -2,89 +2,8 @@ import {
     odooClient as odooJsonClient,
 } from "@/lib/odoo/odoo-json2-client";
 import { createClient } from "@/lib/supabase/server";
+import { ActiveShopLocation, CatalogFilterOptions, CatalogHsRow, FullCatalogResponse, OdooIrModelData, OdooProductVariant, OdooStockQuant, PromoExportProductRow } from "./types";
 
-export interface ActiveShopLocation {
-    odoo_location_id: number;
-    shop_id: string;
-    shop_name: string;
-}
-
-export interface CatalogFilterOptions {
-    shops: Array<{ id: string; name: string }>;
-    categories: string[];
-    segments: string[];
-    brands: string[];
-}
-
-export interface CatalogHsRow {
-    rowKey: string;
-    hs_code: string;
-    color: string;
-    category: string;
-    segment: string;
-    brand: string;
-    productNames: string;
-    imageUrl: string;
-    createDate: string | null;
-    cost: number;
-    currentPrice: number;
-    displayPrice: number;
-    totalStock: number;
-    stockByShop: Record<string, number>;
-    variantCount: number;
-    productIds: number[];
-}
-
-export interface FullCatalogResponse {
-    rows: CatalogHsRow[];
-    filterOptions: CatalogFilterOptions;
-    fetchedAt: string;
-}
-
-export interface PromoExportProductRow {
-    id_externe: string;
-    id_externe_template: string;
-    product_id: number;
-    barcode: string;
-    name: string;
-    hs_code: string;
-    color: string;
-    cost: number;
-    ancien_prix: number;
-    prix_promo: number;
-    tags: string;
-    stock?: number;
-}
-
-interface OdooProductVariant {
-    id: number;
-    name: string;
-    product_tmpl_id: [number, string] | false;
-    hs_code: string | false;
-    list_price: number;
-    lst_price?: number;
-    standard_price: number;
-    barcode: string | false;
-    categ_id: [number, string] | false;
-    product_tag_ids?: number[];
-    x_studio_segment?: [number, string] | string | false;
-    x_studio_many2one_field_Arl5D: [number, string] | false;
-    x_studio_many2one_field_21bvh: [number, string] | false;
-    create_date?: string | false;
-}
-
-interface OdooStockQuant {
-    id: number;
-    product_id: [number, string];
-    location_id: [number, string];
-    quantity: number;
-}
-
-interface OdooIrModelData {
-    res_id: number;
-    module: string | false;
-    name: string;
-}
 
 // ─────────────────────────────────────────────────────────────
 // Anti-429 & Cache serveur
@@ -334,6 +253,7 @@ export async function getFullStockedCatalog(
                         "x_studio_many2one_field_Arl5D",
                         "x_studio_many2one_field_21bvh",
                         "create_date",
+                        "x_studio_old_price",
                     ],
                     limit: CHUNK_SIZE,
                 })
@@ -356,6 +276,7 @@ export async function getFullStockedCatalog(
                 totalStock: number;
                 stockByShop: Record<string, number>;
                 productIds: number[];
+                oldPrices: number[];
             }
         >();
 
@@ -404,6 +325,7 @@ export async function getFullStockedCatalog(
                     totalStock: 0,
                     stockByShop: {},
                     productIds: [],
+                    oldPrices: []
                 });
             }
 
@@ -413,6 +335,8 @@ export async function getFullStockedCatalog(
             if (v.name) g.names.add(v.name);
             if (cost > 0) g.costs.push(cost);
             if (price > 0) g.prices.push(price);
+            const oldPrice = Number(v.x_studio_old_price ?? 0);
+            if (oldPrice > 0) g.oldPrices.push(oldPrice);
 
             g.totalStock += varStock.total;
             for (const [shop, qty] of Object.entries(varStock.byShop)) {
@@ -447,6 +371,11 @@ export async function getFullStockedCatalog(
                 roundedStockByShop[shop] = Math.round(qty);
             }
 
+            const avgOldPrice =
+                g.oldPrices.length > 0
+                    ? g.oldPrices.reduce((a, b) => a + b, 0) / g.oldPrices.length
+                    : 0;
+
             rows.push({
                 rowKey,
                 hs_code: g.hs_code,
@@ -464,6 +393,7 @@ export async function getFullStockedCatalog(
                 stockByShop: roundedStockByShop,
                 variantCount: g.productIds.length,
                 productIds: g.productIds,
+                oldPrice: Number(avgOldPrice.toFixed(2)),
             });
         });
 
@@ -605,6 +535,7 @@ export async function getOdooDetailsByHsCodes(
             totalStock: number;
             stockByShop: Record<string, number>;
             productIds: number[];
+            oldPrices: number[];
         }
     >();
 
@@ -646,6 +577,7 @@ export async function getOdooDetailsByHsCodes(
                 totalStock: 0,
                 stockByShop: {},
                 productIds: [],
+                oldPrices: []
             });
         }
 
@@ -663,6 +595,9 @@ export async function getOdooDetailsByHsCodes(
                 g.stockByShop[shop] = (g.stockByShop[shop] ?? 0) + qty;
             }
         }
+
+        const oldPrice = Number(v.x_studio_old_price ?? 0);
+        if (oldPrice > 0) g.oldPrices.push(oldPrice);
     }
 
     grouped.forEach((g, rowKey) => {
@@ -675,6 +610,10 @@ export async function getOdooDetailsByHsCodes(
                 ? g.prices.reduce((a, b) => a + b, 0) / g.prices.length
                 : 0;
         const segmentStr = Array.from(g.segments).join(", ");
+        const avgOldPrice =
+            g.oldPrices.length > 0
+                ? g.oldPrices.reduce((a, b) => a + b, 0) / g.oldPrices.length
+                : 0;
 
         const row: CatalogHsRow = {
             rowKey,
@@ -693,6 +632,7 @@ export async function getOdooDetailsByHsCodes(
             stockByShop: g.stockByShop,
             variantCount: g.productIds.length,
             productIds: g.productIds,
+            oldPrice: Number(avgOldPrice.toFixed(2)),
         };
 
         const list = result.get(row.hs_code) ?? [];

@@ -31,10 +31,6 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import type {
-    CatalogFilterOptions,
-    CatalogHsRow,
-} from "../../_lib/promo-odoo";
 import {
     SortableHeader,
     formatOdooDate,
@@ -42,6 +38,7 @@ import {
     parseOdooDateMs,
     toDateInputValue,
 } from "./types";
+import { CatalogFilterOptions, CatalogHsRow } from "../../_lib/types";
 
 interface CatalogTableMeta {
     selectedHsSet: Set<string>;
@@ -277,6 +274,23 @@ export default function CatalogTabTable({
                 cell: ({ row }) => (
                     <div className="text-right font-mono text-muted-foreground">
                         {formatUsd(row.original.cost)}
+                    </div>
+                ),
+            },
+            {
+                accessorKey: "oldPrice",
+                header: ({ column }) => (
+                    <SortableHeader column={column} title="Ancien Prix" align="right" />
+                ),
+                cell: ({ row }) => (
+                    <div className="text-right font-mono text-muted-foreground">
+                        {row.original.oldPrice > 0 ? (
+                            <span className="line-through">
+                                {formatUsd(row.original.oldPrice)}
+                            </span>
+                        ) : (
+                            "—"
+                        )}
                     </div>
                 ),
             },

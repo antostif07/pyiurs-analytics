@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
     ArrowLeft,
+    BarChart3,
     Download,
     Layers,
     ListChecks,
@@ -24,7 +25,6 @@ import {
     updatePromoStatusAction,
     type PromoStatus,
 } from "../actions";
-import type { CatalogHsRow } from "../_lib/promo-odoo";
 import CatalogTabTable from "./_components/catalog-tab-table";
 import PromoItemsTabTable from "./_components/promo-items-tab-table";
 import {
@@ -35,6 +35,7 @@ import {
     type SelectedPromoItemView,
 } from "./_components/types";
 import { useMissingPromoItemsDetails, usePromoCatalog } from "./_lib/hooks/use-promo-queries";
+import { CatalogHsRow } from "../_lib/types";
 
 type ActiveTab = "catalog" | "selected";
 
@@ -124,6 +125,7 @@ export default function PromoDetailClient({
                 segment: first?.segment ?? "",
                 brand: first?.brand ?? "",
                 cost: first?.cost ?? 0,
+                oldPrice: first?.oldPrice ?? 0,
                 currentPrice: first?.currentPrice ?? 0,
                 displayPrice: first?.displayPrice ?? 0,
                 totalStock: matches.reduce((s: number, m: CatalogHsRow) => s + m.totalStock, 0),
@@ -363,6 +365,14 @@ export default function PromoDetailClient({
                             title="Exporter uniquement les variantes avec stock > 0"
                         >
                             <Download className="w-3.5 h-3.5" /> Export Disponibles
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => router.push(`/marketing/promos/${promo.id}/results`)}
+                            className="h-7 px-2.5 text-[11px] gap-1 text-indigo-600 border-indigo-200 hover:bg-indigo-50 dark:border-indigo-900 dark:hover:bg-indigo-950/40"
+                        >
+                            <BarChart3 className="w-3.5 h-3.5" /> Résultats
                         </Button>
                     </div>
                 }

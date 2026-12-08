@@ -17,6 +17,7 @@ export interface SelectedPromoItemView extends SavedPromoItem {
     segment: string;
     brand: string;
     cost: number;
+    oldPrice: number;
     currentPrice: number;
     displayPrice: number;
     totalStock: number;
