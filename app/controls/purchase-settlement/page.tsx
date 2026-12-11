@@ -2,46 +2,30 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getServerAuth } from "@/lib/supabase/server";
-import { fetchSettlementBatches } from "./_lib/server/settlement-service";
+import { fetchTrackedAccounts } from "./_lib/server/account-service";
+import { fetchPurchaseIntentions } from "./_lib/server/purchase-intentions-service";
+import { fetchSettlementPurchaseOrders } from "./_lib/server/purchase-orders-service";
 import PurchaseSettlementClient from "./purchase-settlement-client";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
     title: "Rapprochement Achats & Apurement à Zéro | Contrôles",
-    description: "Contrôle des décaissements achats, rattachement des PO Odoo et apurement à zéro.",
+    description: "Comptes de trésorerie, intentions de commandes et POs Odoo.",
 };
 
-interface PageProps {
-    searchParams: Promise<{
-        year?: string;
-        from?: string;
-        to?: string;
-        status?: string;
-        source?: string;
-    }>;
-}
-
-export default async function PurchaseSettlementPage({ searchParams }: PageProps) {
-    const [params, auth] = await Promise.all([searchParams, getServerAuth()]);
-
-    if (!auth.user) {
-        redirect("/login?next=/controls/purchase-settlement");
-    }
-    if (!auth.profile || !["admin", "controller"].includes(auth.profile?.role ?? "")) {
+export default async function PurchaseSettlementPage() {
+    const auth = await getServerAuth();
+    if (!auth.user) redirect("/login?next=/controls/purchase-settlement");
+    if (!auth.profile || !["admin", "controller", "financier"].includes(auth.profile?.role ?? "")) {
         redirect("/unauthorized?reason=insufficient_permissions");
     }
 
-    const year = Number(params?.year) || new Date().getFullYear();
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const defFrom = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
-    const defTo = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-
-    const from = params?.from || defFrom;
-    const to = params?.to || defTo;
-
-    const batches = await fetchSettlementBatches(year);
+    const [accounts, intentions, purchaseOrders] = await Promise.all([
+        fetchTrackedAccounts(),
+        fetchPurchaseIntentions(),
+        fetchSettlementPurchaseOrders(),
+    ]);
 
     return (
         <Suspense
@@ -58,12 +42,9 @@ export default async function PurchaseSettlementPage({ searchParams }: PageProps
             }
         >
             <PurchaseSettlementClient
-                initialBatches={batches}
-                currentYear={year}
-                initialFrom={from}
-                initialTo={to}
-                initialStatus={params?.status || "all"}
-                initialSource={params?.source || "all"}
+                initialAccounts={accounts}
+                initialIntentions={intentions}
+                purchaseOrders={purchaseOrders}
             />
         </Suspense>
     );

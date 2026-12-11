@@ -44,3 +44,31 @@ export interface SettlementCalculations {
     difference: number; // Disbursed - Justified
     isZero: boolean;
 }
+
+export type PurchaseIntentionStatus = "draft" | "validated" | "confirmed" | "cancelled";
+
+export interface PurchaseIntention {
+    id: string;
+    createdAt: string;
+    supplierId: number;
+    supplierName: string | null;
+    purchaseOrderId: number | null;
+    purchaseOrderName: string | null;
+    accountId: number;
+    accountCode: string | null;
+    accountName: string | null;
+    totalExpected: number;
+    totalOdoo: number | null;
+    invoiceReference: string | null;
+    poInvoiceReference: string | null;
+    proofPath: string | null;
+    proofName: string | null;
+    proofMimeType: string | null;
+    proofSize: number | null;
+    validatedBy: string | null;
+    validatedAt: string | null;
+    confirmedBy: string | null;
+    confirmedAt: string | null;
+    status: PurchaseIntentionStatus;
+    notes: string | null;
+}
